@@ -27,7 +27,7 @@ const merk = {
 const S = {slot: null, liste: [], geladen: false, offen: 0, wer: 'alle', suche: '', zeige: 60, jahr: null, beginn: merk.lies('beginn', 1), entwuerfe: merk.lies('entwuerfe', {})};
 let E = null;          // Eintrag im Formular
 let offen = null;      // Id im Detailfenster
-let sichert = false;
+let sichert = false, gewarnt = null;
 
 /* ---------- Datum ---------- */
 const zwei = n => String(n).padStart(2, '0');
@@ -58,7 +58,9 @@ const zeit = e => e.von && e.bis ? `${e.von}–${e.bis}` : e.von ? `ab ${e.von}`
 /* ---------- Neu seit dem letzten Besuch ---------- */
 let grenze = merk.lies('gesehen', null) || new Date().toISOString(), weg = 0;
 const gesehen = () => merk.setz('gesehen', new Date().toISOString());
-const istNeu = e => !!S.slot && e.jaeger !== S.slot && e.ankunft > grenze;
+/* jaeger: wer geschossen hat. autor: wer den Eintrag angelegt hat (fehlt bei älteren Einträgen) */
+const autor = e => e.autor || e.jaeger;
+const istNeu = e => !!S.slot && autor(e) !== S.slot && e.ankunft > grenze;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { weg = Date.now(); gesehen(); return; }
   if (!$('wetter').hidden) { if (SO.heute !== heute()) sonneHeute(); zeigeWetter(); }
@@ -188,7 +190,8 @@ async function runde() {
   let geschrieben = false, unklar = !!baum.truncated;
 
   /* 1. Neue Fotos senden, danach Einträge */
-  for (const f of fotos.filter(f => f.stand === 'neu')) {
+  const gebraucht = new Set(eintraege.filter(r => r.stand === 'offen').flatMap(r => r.d.fotos));   // hat der andere eines davon gelöscht, wieder hochladen
+  for (const f of fotos.filter(f => f.stand === 'neu' || (f.stand === 'ok' && f.sha && gebraucht.has(f.id) && !fernF.has(f.id)))) {
     let sha = fernF.get(f.id);
     if (!sha) {
       const b = await einVon('bytes', f.id);
@@ -200,7 +203,7 @@ async function runde() {
     await tx(['fotos'], 'readwrite', async s => { const c = await bitte(s('fotos').get(f.id)); if (c) s('fotos').put({...c, sha, stand: c.stand === 'neu' ? 'ok' : c.stand}); });
   }
   for (const r of eintraege.filter(r => r.stand !== 'ok')) {
-    const pfad = `eintraege/${r.id}.json`, fern = frisch(r) ? r.sha : fernE.get(r.id) || null, was = `${name(r.d.jaeger)}, ${r.d.datum}`;
+    const pfad = `eintraege/${r.id}.json`, fern = frisch(r) ? r.sha : fernE.get(r.id) || null, was = `${name(r.d.jaeger)}, ${r.d.datum}${r.d.geaendertVon && r.d.geaendertVon !== r.d.jaeger ? `, von ${name(r.d.geaendertVon)}` : ''}`;
     const setz = neu => tx(['eintraege'], 'readwrite', async s => { const c = await bitte(s('eintraege').get(r.id)); const n = c && neu(c); if (n) s('eintraege').put(n); else if (n === null) s('eintraege').delete(r.id); });
     try {
       /* Auf einem anderen Gerät inzwischen geändert? Dann gilt die spätere Fassung */
@@ -220,7 +223,9 @@ async function runde() {
       }
     } catch (x) { if (x.art === 'konflikt') await setz(c => ({...c, gesendet: 0})); throw x; }
   }
+  const benutzt = new Set((await alleVon('eintraege')).filter(r => r.stand !== 'weg').flatMap(r => r.d.fotos));
   for (const f of fotos.filter(f => f.stand === 'weg')) {
+    if (benutzt.has(f.id)) { await tx(['fotos'], 'readwrite', s => { s('fotos').put({...f, stand: 'ok'}); }); continue; }   // die Fassung des anderen gilt und zeigt es noch
     const sha = fernF.get(f.id) || f.sha;
     if (sha) try { await schreibe(`fotos/${f.id}.jpg`, 'DELETE', {message: 'Foto gelöscht', sha}); geschrieben = true; } catch (x) { if (![404, 422].includes(x.status)) throw x; }
     fernF.delete(f.id);
@@ -333,7 +338,7 @@ function maleListe() {
     (!q || [kopf(e), e.jagdart, e.ort, e.notiz, e.waffe, e.wetter, name(e.jaeger), fmt(e.datum, {day: 'numeric', month: 'long', year: 'numeric'})].join(' ').toLowerCase().includes(q)));
   const neue = S.liste.filter(istNeu);
   $('neues').hidden = !neue.length;
-  if (neue.length) $('neues').textContent = `${neue.length === 1 ? 'Ein neuer Eintrag' : neue.length + ' neue Einträge'} von ${name(neue[0].jaeger)}`;
+  if (neue.length) $('neues').textContent = `${neue.length === 1 ? 'Ein neuer Eintrag' : neue.length + ' neue Einträge'} von ${name(autor(neue[0]))}`;
   if (!treffer.length) {
     $('liste').innerHTML = !S.geladen ? '' : S.liste.length
       ? '<div class="leer"><h2>Nichts gefunden</h2><p>Ändere die Suche oder wähle „Alle“.</p></div>'
@@ -381,7 +386,7 @@ function maleStrecke() {
     <tfoot><tr><td>Summe</td><td>${summe.karl}</td><td>${summe.sebastian}</td><td>${alle}</td></tr></tfoot></table>`
     : `<p>Im Jagdjahr ${esc(jahrname(S.jahr))} ist noch nichts erlegt eingetragen.</p>`;
   $('csv').hidden = !es.length;
-  $('wer-bin-ich').textContent = S.slot ? `Du bist als ${name(S.slot)} angemeldet. Deine Einträge kannst nur du in der App ändern oder löschen.` : '';
+  $('wer-bin-ich').textContent = S.slot ? `Du bist als ${name(S.slot)} angemeldet. Ihr könnt beide alle Einträge ändern.` : '';
 }
 async function csv() {
   const z = v => { let t = String(v ?? ''); if (/^[=+\-@\t]/.test(t) && !/^-?\d+([.,]\d+)?$/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
@@ -675,13 +680,14 @@ function zeigeDetail(id) {
   const e = S.liste.find(x => x.id === id); if (!e) return;
   offen = id;
   $('d-titel').textContent = fmt(e.datum, {weekday: 'short', day: 'numeric', month: 'long', year: 'numeric'});
-  const h = stunden(e), fakten = [['Jäger', name(e.jaeger)], ['Jagdart', e.jagdart], ['Revier', e.ort],
+  const h = stunden(e), fakten = [[(e.wild || []).some(w => w.erlegt) ? 'Geschossen von' : 'Jäger', name(e.jaeger)], ['Jagdart', e.jagdart], ['Revier', e.ort],
     ['Zeit', zeit(e) + (h ? ` (${h.toLocaleString('de-AT', {maximumFractionDigits: 1})} Std.)` : '')],
     ...(e.wild || []).filter(w => w.erlegt && (w.gewicht || w.klasse)).map(w => [wildname(w), [w.gewicht && w.gewicht + ' kg', w.klasse].filter(Boolean).join(', ')]),
-    ['Wetter', [e.wetter, e.temp && e.temp + ' °C'].filter(Boolean).join(', ')], ['Wind', e.wind], ['Waffe', e.waffe], ['Entfernung', e.distanz && e.distanz + ' m']];
+    ['Wetter', [e.wetter, e.temp && e.temp + ' °C'].filter(Boolean).join(', ')], ['Wind', e.wind], ['Waffe', e.waffe], ['Entfernung', e.distanz && e.distanz + ' m'],
+    ['Eingetragen von', autor(e) !== e.jaeger && name(autor(e))], ['Geändert von', e.geaendertVon && e.geaendertVon !== autor(e) && name(e.geaendertVon)]];
   $('d-inhalt').innerHTML = (e.fotos?.length ? `<div class="bilder" tabindex="0" aria-label="Fotos">${e.fotos.map((f, i) => `<img data-gross="${esc(f)}" alt="Foto ${i + 1} von ${e.fotos.length}">`).join('')}</div>` : '') +
     `<h3>${esc(kopf(e))}</h3><dl>${fakten.filter(f => f[1]).map(f => `<dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd>`).join('')}</dl>${e.notiz ? `<p>${esc(e.notiz)}</p>` : ''}`;
-  $('d-fuss').hidden = e.jaeger !== S.slot;
+  $('d-weg').hidden = ![autor(e), e.jaeger].includes(S.slot);
   fuelle($('d-inhalt'));
   if (!$('detail').open) $('detail').showModal();
   $('d-inhalt').scrollTop = 0;
@@ -717,8 +723,9 @@ const merke = () => { if (!E) return; S.entwuerfe[E.id] = E; merk.setz('entwuerf
 const vergiss = id => { delete S.entwuerfe[id]; merk.setz('entwuerfe', S.entwuerfe); maleEntwuerfe(); };
 
 function oeffneForm(e) {
-  E = e; sichert = false;
+  E = e; sichert = false; gewarnt = null; e.jaeger ||= S.slot;
   $('f-titel').textContent = e.neu ? 'Neuer Eintrag' : 'Eintrag ändern';
+  $('f-wer').innerHTML = Object.entries(NAMEN).map(([k, n]) => `<label><input type="radio" name="jaeger" id="f-jaeger-${k}" value="${k}"${k === e.jaeger ? ' checked' : ''}><span>${esc(n)}</span></label>`).join('');
   $('f-arten').innerHTML = ARTEN.map((a, i) => `<label><input type="radio" name="jagdart" id="f-art-${i}" value="${a}"${a === e.jagdart ? ' checked' : ''}><span>${a}</span></label>`).join('');
   for (const f of FELDER) { const el = $('f-' + f), v = e[f] || ''; el.value = v; if (el.value !== v && el.tagName === 'SELECT') { el.add(new Option(v, v)); el.value = v; } }
   for (const k of ['ort', 'waffe']) $('s-' + k).innerHTML = [...new Set(S.liste.map(x => x[k]).filter(Boolean))].slice(0, 6).map(v => `<button type="button" data-feld="${k}" data-wert="${esc(v)}">${esc(v)}</button>`).join('');
@@ -730,7 +737,7 @@ const neu = () => oeffneForm(Object.values(S.entwuerfe).find(d => d.neu) ||
   {id: neueId(), neu: true, jagdart: 'Ansitz', datum: heute(), wild: [], fotos: [], wegFotos: []});
 function bearbeite(id) {
   const e = S.liste.find(x => x.id === id); if (!e) return;
-  oeffneForm(S.entwuerfe[id] || {...JSON.parse(JSON.stringify(e)), wild: JSON.parse(JSON.stringify(e.wild || [])), fotos: [...(e.fotos || [])], wegFotos: []});
+  oeffneForm(S.entwuerfe[id] || {...JSON.parse(JSON.stringify(e)), wild: JSON.parse(JSON.stringify(e.wild || [])), fotos: [...(e.fotos || [])], wegFotos: [], autor: autor(e)});
 }
 function maleWild() {
   $('f-wild').innerHTML = E.wild.map((w, i) => `<div class="wild" data-i="${i}">
@@ -775,10 +782,19 @@ async function sichere() {
   if (!E.datum) { melde('Bitte wähle ein Datum.'); $('f-datum').focus(); return; }
   if (E.wild.some(w => !w.art || (w.art === 'anderes' && !w.frei?.trim()))) { melde('Bitte wähle bei jedem Wild die Wildart oder entferne die Zeile.'); return; }
   const e = E, jetzt = new Date().toISOString();
-  const d = {jaeger: e.jaeger || S.slot, jagdart: e.jagdart, wild: e.wild.map(w => ({art: w.art, frei: w.art === 'anderes' ? w.frei.trim() : '', anzahl: w.anzahl, erlegt: !!w.erlegt, gewicht: w.erlegt ? w.gewicht || '' : '', klasse: w.erlegt ? w.klasse || '' : ''})), fotos: e.fotos, erstellt: e.erstellt || jetzt, geaendert: jetzt};
+  const d = {jaeger: e.jaeger, autor: e.autor || (e.neu ? S.slot : e.jaeger), geaendertVon: S.slot, jagdart: e.jagdart, wild: e.wild.map(w => ({art: w.art, frei: w.art === 'anderes' ? w.frei.trim() : '', anzahl: w.anzahl, erlegt: !!w.erlegt, gewicht: w.erlegt ? w.gewicht || '' : '', klasse: w.erlegt ? w.klasse || '' : ''})), fotos: e.fotos, erstellt: e.erstellt || jetzt, geaendert: jetzt};
   for (const f of FELDER) d[f] = (e[f] || '').trim();
   merke(); melde(''); sichert = true; sperre(true);
   try {
+    /* Hat der andere den Eintrag geändert, während das Formular oder ein Entwurf offen war? Einmal warnen */
+    if (!e.neu) {
+      const c = await einVon('eintraege', e.id), dort = c && c.stand !== 'weg' ? c.d.geaendert : '';
+      if (dort !== e.geaendert && dort !== gewarnt) {
+        gewarnt = dort;
+        melde(dort ? `${name(c.d.geaendertVon || autor(c.d))} hat diesen Eintrag inzwischen geändert. Tippe noch einmal auf „Speichern“, damit deine Fassung gilt. Oder schließe das Formular und verwirf den Entwurf.` : 'Dieser Eintrag wurde inzwischen gelöscht. Tippe noch einmal auf „Speichern“, um ihn wieder anzulegen.');
+        return;
+      }
+    }
     await tx(['eintraege', ...LAGER], 'readwrite', async s => {
       const c = await bitte(s('eintraege').get(e.id)) || {id: e.id, sha: null, ankunft: ''};
       s('eintraege').put({...c, d, stand: 'offen', nr: (c.nr || 0) + 1});
@@ -952,7 +968,7 @@ $('f-datei').onchange = ev => { if (ev.target.files.length) ladeFotos([...ev.tar
 $('f-fotos').addEventListener('click', ev => { const b = ev.target.closest('[data-foto]'); if (b) { E.wegFotos.push(...E.fotos.splice(+b.dataset.foto, 1)); maleFotos(); merke(); } });
 $('form').addEventListener('input', ev => {
   const t = ev.target; if (!E || t.type === 'file') return;
-  if (t.name === 'jagdart') E.jagdart = t.value;
+  if (t.name === 'jagdart' || t.name === 'jaeger') E[t.name] = t.value;
   else if (t.dataset.w) {
     const i = +t.closest('.wild').dataset.i, w = E.wild[i], k = t.dataset.w;
     w[k] = k === 'erlegt' ? !!t.value : t.value;
