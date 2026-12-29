@@ -64,6 +64,7 @@ const istNeu = e => !!S.slot && autor(e) !== S.slot && e.ankunft > grenze;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { weg = Date.now(); gesehen(); stoppeOrt(); return; }
   if (P.an && !$('karte').hidden) { starteOrt(); maleOrt(); }
+  if (SZ.heute !== heute()) maleSchuss();
   if (!$('wetter').hidden) { if (SO.heute !== heute()) sonneHeute(); zeigeWetter(); }
   if (weg && Date.now() - weg > 60000) { grenze = new Date(weg).toISOString(); maleListe(); }
 });
@@ -434,6 +435,101 @@ function sonne(datum) {
   });
 }
 
+/* ---------- Schusszeiten ----------
+   NÖ Jagdverordnung § 22, NÖ Jagdgesetz § 95 Abs. 1 Z 3 und Verordnungen der BH Horn 5/2024, 11/2024, 4/2026, 7/2026.
+   Zeitraum als MMTT-MMTT, erster und letzter Tag zählen mit (§ 22 Abs. 2). mehr = Zusatzregel: mit kurz gilt sie nur auf
+   bestimmten Flächen, mit jahre nur in diesen Jagdjahren (Jagdjahr = Kalenderjahr, § 11). nacht = von der Nachtruhe ausgenommen. */
+const SCHUSS_STAND = '2026-12-29';
+const beiWein = (z, wann) => ({z, text: `Bei Weingärten (bis 200 m) ${wann}`, kurz: 'Nur bei Weingärten'});
+const SCHUSS = [
+  ['Rehwild', [
+    {n: 'Älterer Bock', z: ['0516-1015']},
+    {n: 'Jährling', z: ['0416-1015'], mehr: [beiWein('0401-0415', 'ab 1. April')]},
+    {n: 'Schmalgeiß', z: ['0416-1231'], mehr: [beiWein('0401-0415', 'ab 1. April')]},
+    {n: 'Geiß und Kitz', z: ['0816-1231']}]],
+  ['Schwarzwild', [
+    {n: 'Keiler, nichtführende Bache, Frischling', z: ['0101-1231'], nacht: 1},
+    {n: 'Führende Bache', z: ['0716-0215'], nacht: 1}]],
+  ['Hase und Kaninchen', [
+    {n: 'Feldhase', z: ['1001-1231'], mehr: [{z: '0101-0131', jahre: [2025, 2027], text: 'Bezirk Horn: auf Wiederbewaldungsflächen bis 31. Jänner 2027', kurz: 'Nur auf Wieder\u00adbewaldung'}, beiWein('0101-0131', 'bis 31. Jänner')]},
+    {n: 'Wildkaninchen', z: ['0101-1231']}]],
+  ['Raubwild', [
+    {n: 'Fuchs, Steinmarder, Waldiltis, Wiesel, Marderhund, Waschbär', z: ['0101-1231'], nacht: 1},
+    {n: 'Dachs', z: ['0616-0131'], nacht: 1},
+    {n: 'Edelmarder (Baummarder)', z: ['1101-0228'], nacht: 1},
+    {n: 'Goldschakal', z: ['0701-0331'], nacht: 1}]],
+  ['Rotwild', [
+    {n: 'Hirsch der Altersklassen I und II', z: ['0801-1130']},
+    {n: 'Hirsch der Altersklasse III', z: ['0801-1231']},
+    {n: 'Schmalspießer und Schmaltier', z: ['0501-1231']},
+    {n: 'Tier und Kalb', z: ['0701-1231']}]],
+  ['Damwild', [
+    {n: 'Hirsch', z: ['0901-0115']},
+    {n: 'Schmalspießer und Schmaltier', z: ['0501-0115'], mehr: [{z: '0416-0430', jahre: [2026, 2028], text: 'Bezirk Horn: schon ab 16. April (bis 2028)'}]},
+    {n: 'Tier und Kalb', z: ['0901-0115']}]],
+  ['Muffelwild', [
+    {n: 'Widder, Schaf und Lamm', z: ['0601-1231']},
+    {n: 'Einjähriger Widder und Schmalschaf', z: ['0601-1231'], mehr: [{z: '0416-0531', jahre: [2026, 2028], text: 'Bezirk Horn: schon ab 16. April (bis 2028)'}]}]],
+  ['Fasan, Rebhuhn, Taube, Schnepfe', [
+    {n: 'Fasan', z: ['1001-1231']},
+    {n: 'Rebhuhn', z: ['0921-1130']},
+    {n: 'Ringeltaube', z: ['0901-0131']},
+    {n: 'Türkentaube', z: ['0915-0131']},
+    {n: 'Waldschnepfe', z: ['0916-1231'], nacht: 1}]],
+  ['Enten und Gänse', [
+    {n: 'Stockente', z: ['0901-1231'], nacht: 1},
+    {n: 'Krick-, Knäk-, Pfeif-, Schnatter-, Spieß-, Löffel-, Tafel-, Reiher- und Schellente', z: ['1001-1231'], nacht: 1},
+    {n: 'Graugans und Saatgans', z: ['0801-0131'], nacht: 1},
+    {n: 'Nilgans', z: ['0101-1231'], nacht: 1},
+    {n: 'Blässhuhn', z: ['0801-0229']}]],
+  ['Krähenvögel im Bezirk Horn', [
+    {n: 'Raben- und Nebelkrähe', z: ['0701-0331'], text: 'Nur im Rahmen des Kontingents'},
+    {n: 'Raben- und Nebelkrähe aus Junggesellentrupps', z: ['0101-1231'], text: 'Nur im Rahmen des Kontingents'},
+    {n: 'Elster und Eichelhäher', z: ['0801-0315'], text: 'Nur im Rahmen des Kontingents'}]],
+  ['Gams, Sika und seltenes Wild', [
+    {n: 'Gamsbock und Gamsgeiß der Altersklasse III', z: ['0701-1231']},
+    {n: 'Andere Gamsgeiß und Gamskitz', z: ['0801-1231']},
+    {n: 'Sikahirsch', z: ['0901-0115']},
+    {n: 'Sika-Schmalspießer und -Schmaltier', z: ['0501-0115']},
+    {n: 'Sikatier und Sikakalb', z: ['0701-0115']},
+    {n: 'Steinwild', z: ['0801-1231']},
+    {n: 'Murmeltier', z: ['0816-1031']},
+    {n: 'Haselhahn', z: ['0901-1031']},
+    {n: 'Rackelhahn', z: ['0501-0531', '1001-0328']}]],
+];
+const SZ = {tag: '', heute: ''};
+const plusTage = (s, n) => { const d = tag(s); d.setDate(d.getDate() + n); return datumVon(d); };
+const inZeit = (z, s) => { const [a, b] = z.split('-'), t = s.slice(5, 7) + s.slice(8); return a <= b ? t >= a && t <= b : t >= a || t <= b; };
+const giltIm = (m, jahr) => !m.jahre || jahr >= m.jahre[0] && jahr <= m.jahre[1];
+/* 'frei', 'zu' oder 'teils' (nur auf bestimmten Flächen, dann mit kurz) */
+function schussArt(w, s) {
+  if (w.z.some(z => inZeit(z, s))) return {art: 'frei'};
+  const m = (w.mehr || []).filter(m => inZeit(m.z, s) && giltIm(m, +s.slice(0, 4)));
+  return !m.length ? {art: 'zu'} : m.some(x => !x.kurz) ? {art: 'frei'} : {art: 'teils', kurz: m[0].kurz};
+}
+/* Letzter Tag mit demselben Stand, null = das ganze Jahr */
+function schussBis(w, s) { const {art} = schussArt(w, s); for (let i = 1; i <= 366; i++) if (schussArt(w, plusTage(s, i)).art !== art) return plusTage(s, i - 1); return null; }
+const zeitraum = z => z === '0101-1231' ? 'Ganzjährig' : z.split('-').map(t => t === '0229' ? 'Ende Februar' : fmt(`2027-${t.slice(0, 2)}-${t.slice(2)}`, {day: 'numeric', month: 'long'})).join(' bis ');
+/* Eine Stunde vor Sonnenaufgang bis eine Stunde nach Sonnenuntergang */
+const jagdlicht = s => sonne(s).map((u, i) => { const [h, m] = u.split(':'); return `${zwei(+h + (i ? 1 : -1))}:${m}`; });
+const kurzTag = s => fmt(s, {day: 'numeric', month: 'long'});
+function maleSchuss() {
+  const da = heute(); if (SZ.heute !== da) SZ.tag = SZ.heute = da;
+  const reh = SCHUSS[0][1], frei = reh.filter(w => schussArt(w, da).art === 'frei').flatMap(w => w.n.split(' und '));
+  $('sz-reh').textContent = 'Rehwild heute: ' + (frei.length ? `${frei.length > 1 ? frei.slice(0, -1).join(', ') + ' und ' + frei.at(-1) : frei[0]} frei` : `Schonzeit bis ${kurzTag(reh.map(w => schussBis({z: w.z}, da)).sort()[0])}`);
+  $('sz-licht').textContent = `Jagd bei Tag: ${jagdlicht(da).join(' bis ')} Uhr`;
+  if ($('schuss').hidden) return;
+  const s = SZ.tag, [a, b] = jagdlicht(s);
+  $('sz-tag').value = s;
+  $('sz-regel').innerHTML = `<b>${s === da ? 'Heute, ' : ''}${fmt(s, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'})}: Jagd bei Tag von ${a} bis ${b} Uhr.</b> Das ist eine Stunde vor Sonnenaufgang bis eine Stunde nach Sonnenuntergang. Nachts darf nur bejagt werden, was mit „auch nachts“ markiert ist.`;
+  $('sz-liste').innerHTML = SCHUSS.map(([g, arten]) => `<h2>${g}</h2><ul class="sz">${arten.map(w => {
+    const {art, kurz} = schussArt(w, s), bis = art === 'teils' ? null : schussBis(w, s), nah = bis && bis <= plusTage(s, 14);
+    const dazu = (w.mehr || []).filter(m => giltIm(m, +s.slice(0, 4) + (s.slice(5, 7) + s.slice(8) > m.z.slice(5) ? 1 : 0))).map(m => m.text);
+    return `<li class="${art}"><span><b>${w.n}</b><small>${w.z.map(zeitraum).join(' und ')}${w.nacht ? ', auch nachts' : ''}</small>${[w.text, ...dazu].filter(Boolean).map(t => `<small>${t}</small>`).join('')}</span><span class="stand"><em>${kurz || (art === 'frei' ? 'Frei' : 'Schonzeit')}</em>${nah ? `<small>${bis === s ? 'letzter Tag' : `nur noch bis ${fmt(bis, {day: 'numeric', month: 'numeric'})}`}</small>` : ''}</span></li>`;
+  }).join('')}</ul>`).join('');
+  $('sz-quelle').innerHTML = `${da > plusTage(SCHUSS_STAND, 365) ? '<b>Diese Zeiten sind über ein Jahr alt. Bitte vor der Jagd im RIS prüfen.</b> ' : ''}Geprüft am ${fmt(SCHUSS_STAND, {day: 'numeric', month: 'long', year: 'numeric'})}. Quellen: <a href="https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrNO&amp;Gesetzesnummer=20001057" target="_blank" rel="noopener">NÖ Jagdverordnung § 22</a>, <a href="https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrNO&amp;Gesetzesnummer=20000559" target="_blank" rel="noopener">NÖ Jagdgesetz § 95</a>, Verordnungen der Bezirkshauptmannschaft Horn 5/2024, 11/2024, 4/2026 und 7/2026.`;
+}
+
 /* ---------- Mond ----------
    Rechnet am Gerät, braucht kein Netz. Formeln nach Meeus, „Astronomical Algorithms“, Kapitel 47 (größte Glieder). */
 const MOND_L = [[0,0,1,0,6288774,-20905355],[2,0,-1,0,1274027,-3699111],[2,0,0,0,658314,-2955968],[0,0,2,0,213618,-569925],[0,1,0,0,-185116,48888],[0,0,0,2,-114332,-3149],[2,0,-2,0,58793,246158],[2,-1,-1,0,57066,-152138],[2,0,1,0,53322,-170733],[2,-1,0,0,45758,-204586],[0,1,-1,0,-40923,-129620],[1,0,0,0,-34720,108743],[0,1,1,0,-30383,104755],[2,0,0,-2,15327,10321],[0,0,1,2,-12528,0],[0,0,1,-2,10980,79661],[4,0,-1,0,10675,-34782],[0,0,3,0,10034,-23210],[4,0,-2,0,8548,-21636],[2,1,-1,0,-7888,24208],[2,1,0,0,-6766,30824],[1,0,-1,0,-5163,-8379],[1,1,0,0,4987,-16675],[2,-1,1,0,4036,-12831],[2,0,2,0,3994,-10445],[4,0,0,0,3861,-11650],[2,0,-3,0,3665,14403]];
@@ -567,6 +663,7 @@ function maleSonne() {
   $('so-tag').value = SO.tag;
   $('so-name').textContent = (SO.tag === heute() ? 'Heute, ' : '') + fmt(SO.tag, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
   $('so-auf').textContent = auf; $('so-unter').textContent = unter;
+  $('so-jagd').innerHTML = `Jagd bei Tag: ${jagdlicht(SO.tag).join(' bis ')} Uhr. <a href="#schuss">Schusszeiten ansehen</a>`;
   maleMond();
   $('so-monat').textContent = fmt(SO.monat + '-01', {month: 'long', year: 'numeric'});
   /* Letzter Sonntag im März und Oktober: Uhren werden umgestellt */
@@ -997,13 +1094,14 @@ async function verbinde(ev) {
 
 /* ---------- Ansicht ---------- */
 function route() {
-  const seiten = {tagebuch: 'Jagdtagebuch', karte: 'Karte', wetter: 'Wetter', strecke: 'Strecke'}, da = Object.hasOwn(seiten, location.hash.slice(1)) ? location.hash.slice(1) : 'tagebuch';
+  const seiten = {tagebuch: 'Jagdtagebuch', karte: 'Karte', wetter: 'Wetter', schuss: 'Schusszeiten', strecke: 'Strecke'}, da = Object.hasOwn(seiten, location.hash.slice(1)) ? location.hash.slice(1) : 'tagebuch';
   for (const n in seiten) $(n).hidden = n !== da;
   $('titel').textContent = seiten[da];
   $('rolle').classList.toggle('voll', da === 'karte');
   if (da === 'wetter') { sonneHeute(); zeigeWetter(); }
+  if (da === 'schuss' || da === 'tagebuch') { SZ.heute = ''; maleSchuss(); }
   if (da === 'karte') ladeKarte().then(() => { if (P.an && !$('karte').hidden) { starteOrt(); maleOrt(); } }).catch(console.error); else stoppeOrt();
-  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + da ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + (da === 'schuss' ? 'tagebuch' : da) ? a.setAttribute('aria-current', da === 'schuss' ? 'true' : 'page') : a.removeAttribute('aria-current'));
   $('rolle').scrollTop = 0;
 }
 
@@ -1070,6 +1168,7 @@ $('h-zu').onclick = () => $('hochstand').close();
 $('h-sichern').onclick = sichereStand;
 $('h-weg').onclick = loescheStand;
 $('h-orte').onclick = ev => { const b = ev.target.closest('[data-wert]'); if (b) { $('h-name').value = b.dataset.wert; $('h-name').blur(); } };
+$('sz-tag').onchange = ev => { SZ.tag = ev.target.value || heute(); maleSchuss(); };
 $('so-tag').onchange = ev => { if (ev.target.value) { SO.tag = ev.target.value; SO.monat = SO.tag.slice(0, 7); } maleSonne(); };
 $('so-tabelle').onclick = ev => { const z = ev.target.closest('[data-tag]'); if (z) { SO.tag = z.dataset.tag; maleSonne(); $('so-kopf').scrollIntoView({block: 'start'}); } };
 $('so-zurueck').onclick = () => blaettere(-1);
