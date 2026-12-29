@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Jagdtagebuch</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self' https://api.github.com https://dataset.api.hub.geosphere.at; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="format-detection" content="telephone=no,date=no,address=no">
@@ -64,12 +64,12 @@ main{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touc
 @media(min-width:720px),(max-height:480px){.hero div{position:absolute;inset:auto 0 0;padding:0 var(--rechts) 10px var(--links);align-items:flex-end;color:#f2f8f3}.hero h1{font-size:36px}}
 @media(max-height:480px){.hero{height:calc(88px + var(--oben))}.hero h1{font-size:30px}#start h1{font-size:30px}#start p{margin-top:2px}#p-wer{grid-template-columns:1fr 1fr}#p-wer p{grid-column:1/-1}#start>div{padding-top:calc(16px + var(--oben))}}
 section{max-width:1240px;margin:0 auto;padding:18px var(--rechts) 32px var(--links)}
-nav{display:grid;grid-template-columns:repeat(3,1fr) auto;align-items:center;background:var(--tanne);color:var(--auf-tanne);padding:8px var(--rechts) max(8px,calc(var(--unten) - 6px)) var(--links)}
+nav{display:grid;grid-template-columns:repeat(4,1fr) auto;align-items:center;background:var(--tanne);color:var(--auf-tanne);padding:8px var(--rechts) max(8px,calc(var(--unten) - 6px)) var(--links)}
 nav a{display:grid;justify-items:center;gap:2px;color:inherit;text-decoration:none;font-size:13px;font-weight:600;padding:6px;border-radius:12px;opacity:.72}
 nav a[aria-current]{opacity:1}
 nav a[aria-current] span{box-shadow:0 2px 0 var(--signal)}
 nav button{display:flex;align-items:center;gap:8px;background:var(--signal);color:var(--auf-signal);font-weight:700;border-radius:999px;min-height:52px;margin-left:8px;padding:0 20px 0 16px}
-@media(max-width:350px){nav button{padding:0 14px}nav button span{display:none}}
+@media(max-width:520px){nav button{padding:0 14px}nav button span{display:none}}
 
 /* Bedienelemente */
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -129,7 +129,31 @@ tfoot td{font-weight:700;border-bottom:0}
 
 /* Sonne */
 #so-name{font:700 22px/1.2 "Zilla Slab",Rockwell,serif;margin-top:18px}
-#sonne .zahlen{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0 0}
+#so-zahlen{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0 0}
+#wetter h2{font-size:26px}
+#w-stand{font-size:15px;color:var(--leise);margin:0}
+#w-stand.alt{color:var(--text);font-weight:700}
+#w-zahlen{margin:10px 0 0}
+#w-zahlen span{display:block;margin-top:6px;line-height:1.3}
+svg.pfeil{display:inline-block;width:.95em;height:.95em;vertical-align:-.12em}
+#w-kopf{margin:18px 0 0}
+#w-regen{margin:18px 0 0;font-weight:600}
+#w-balken{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;margin-top:10px}
+#w-balken i{display:block;background:#2f7fc1;border-radius:4px 4px 0 0;min-height:2px}
+#w-balken small{font-size:12px;color:var(--leise);height:16px;white-space:nowrap}
+#w-streifen{display:flex;overflow-x:auto;margin:6px calc(-1*var(--rechts)) 28px calc(-1*var(--links));padding:0 var(--rechts) 6px var(--links);-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+#w-streifen:empty{display:none}
+#w-streifen div{flex:0 0 58px;display:grid;justify-items:center;gap:5px;font-size:14px;line-height:1.2;padding:10px 0;border-top:1px solid var(--linie);border-bottom:1px solid var(--linie)}
+#w-streifen b{font-size:18px}
+#w-streifen .tag{font-weight:700}
+#w-streifen .nass{color:#1f6aa8;font-weight:700;min-height:17px;white-space:nowrap}
+@media(prefers-color-scheme:dark){#w-streifen .nass{color:#8cc4f2}}
+#mond{display:flex;align-items:center;gap:14px;margin-top:10px;background:var(--flaeche);border-radius:16px;padding:14px}
+#mond svg{flex:none}
+#mond b{display:block;font-size:18px}
+#mond span{display:block;font-size:15px;line-height:1.45}
+#so-tabelle svg{vertical-align:-5px;margin-right:6px}
+#so-tabelle tbody tr{cursor:pointer}
 .monat{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:28px 0 4px}
 .monat h2{font-size:26px}
 .monat button{width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:var(--flaeche)}
@@ -141,6 +165,21 @@ tfoot td{font-weight:700;border-bottom:0}
 #so-tabelle th:first-child,#so-tabelle td:first-child{padding-left:10px}
 #so-tabelle th:last-child,#so-tabelle td:last-child{padding-right:10px}
 .klein{font-size:15px;color:var(--leise);margin-top:16px;max-width:60ch}
+
+/* Karte */
+main.voll{overflow:hidden}
+.voll>.hero{display:none}
+#karte{position:relative;height:100%;max-width:none;padding:0;overflow:hidden;background:var(--flaeche)}
+#k-bild{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#k-wahl{position:absolute;top:calc(12px + var(--oben));left:var(--links);right:var(--rechts);pointer-events:none}
+#k-wahl label{pointer-events:auto;border-radius:999px;box-shadow:0 1px 5px rgb(0 0 0/.35)}
+#k-wahl span{background:var(--bg)}#k-wahl input:checked+span{background:var(--tanne)}
+#k-zoom{position:absolute;right:var(--rechts);bottom:16px;display:grid;gap:10px}
+#k-zoom button{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--bg);box-shadow:0 1px 5px rgb(0 0 0/.35)}
+#k-fuss{position:absolute;left:var(--links);bottom:12px;max-width:calc(100% - 120px);color:#fff;font-size:12px;line-height:1.3;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
+#k-mass{border:solid #fff;border-width:0 2px 2px;height:8px;margin-bottom:4px;box-shadow:0 1px 2px rgb(0 0 0/.6)}
+#k-meter{font-size:14px;font-weight:700}
+#karte .leer{padding:calc(90px + var(--oben)) var(--rechts) 0 var(--links)}
 
 /* Fenster */
 dialog{border:0;padding:0;margin:auto 0 0;background:var(--bg);color:var(--ink);width:100%;height:calc(100% - var(--oben) - 10px);max-width:none;max-height:none;overflow:hidden;border-radius:18px 18px 0 0;transition:transform .2s ease-out}
@@ -245,6 +284,13 @@ dd{font-weight:600;overflow-wrap:anywhere}
   <symbol id="i-buch" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/></symbol>
   <symbol id="i-liste" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
   <symbol id="i-sonne" viewBox="0 0 24 24"><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></symbol>
+  <symbol id="i-karte" viewBox="0 0 24 24"><path d="M9 4 3 6.500v13.500l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20"/></symbol>
+  <symbol id="i-wetter" viewBox="0 0 24 24"><path d="M8 3v1.500M3 8H1.500M4.500 4.500l-1-1M11.500 4.500l1-1M4.900 10.300A3.600 3.600 0 1 1 11.300 7M9 20a4 4 0 0 1-.4-8 5.500 5.500 0 0 1 10.500 1.300A3.400 3.400 0 0 1 18.500 20z"/></symbol>
+  <symbol id="i-wolke" viewBox="0 0 24 24"><path d="M7 18a4.200 4.200 0 0 1-.4-8.400 6 6 0 0 1 11.500 1.400A3.600 3.600 0 0 1 17.500 18z"/></symbol>
+  <symbol id="i-regen" viewBox="0 0 24 24"><path d="M7 14a4 4 0 0 1-.4-8 6 6 0 0 1 11.500 1.400A3.400 3.400 0 0 1 17.500 14M8 17l-1 3M12.500 17l-1 3M17 17l-1 3"/></symbol>
+  <symbol id="i-schnee" viewBox="0 0 24 24"><path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500"/></symbol>
+  <symbol id="i-nacht" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></symbol>
+  <symbol id="i-pfeil" viewBox="0 0 24 24"><path d="M12 21V4M5.500 10.500 12 4l6.500 6.500"/></symbol>
   <symbol id="i-links" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-rechts" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
   <symbol id="i-bild" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z"/></symbol>
@@ -295,16 +341,37 @@ dd{font-weight:600;overflow-wrap:anywhere}
       <div id="liste"></div>
     </section>
 
-    <section id="sonne" hidden>
+    <section id="karte" aria-label="Karte" hidden>
+      <canvas id="k-bild" role="img" aria-label="Luftbild mit Reviergrenzen"></canvas>
+      <div class="leer" id="k-leer"><h2>Karte noch nicht geladen</h2><p>Sie kommt von selbst, sobald du Netz hast. Danach funktioniert sie auch ohne Netz.</p></div>
+      <div class="chips" id="k-wahl" role="radiogroup" aria-label="Ausschnitt"></div>
+      <div id="k-fuss" hidden><span id="k-meter"></span><div id="k-mass"></div><span id="k-quelle"></span></div>
+      <div id="k-zoom" hidden><button type="button" data-zoom="1.6" aria-label="Vergrößern"><svg class="i"><use href="#i-plus"/></svg></button><button type="button" data-zoom=".625" aria-label="Verkleinern"><svg class="i"><use href="#i-minus"/></svg></button></div>
+    </section>
+
+    <section id="wetter" hidden>
+      <p id="w-stand" role="status">Wetter wird geladen …</p>
+      <div class="zahlen" id="w-zahlen" hidden>
+        <div><b id="w-temp"></b><span>°C in Horn</span></div>
+        <div><b id="w-wind"></b><span id="w-richtung"></span></div>
+        <div><b id="w-nass"></b><span>mm Nieder&shy;schlag in 24 Std.</span></div>
+      </div>
+      <p id="w-regen" hidden></p>
+      <div id="w-balken" aria-hidden="true" hidden></div>
+      <p class="klein" id="w-kopf" hidden>Vorhersage fürs Revier, Wind in km/h</p>
+      <div id="w-streifen" role="group" aria-label="Vorhersage Stunde für Stunde" tabindex="0"></div>
+      <h2 id="so-kopf">Sonne und Mond</h2>
       <label class="feld">Tag<input type="date" id="so-tag"></label>
       <p id="so-name" role="status"></p>
-      <div class="zahlen">
-        <div><b id="so-auf"></b><span>Aufgang</span></div>
-        <div><b id="so-unter"></b><span>Untergang</span></div>
+      <div class="zahlen" id="so-zahlen">
+        <div><b id="so-auf"></b><span>Sonnenaufgang</span></div>
+        <div><b id="so-unter"></b><span>Sonnenuntergang</span></div>
       </div>
+      <div id="mond"><div id="mo-bild"></div><div><b id="mo-name"></b><span id="mo-zeiten"></span><span id="mo-naechste"></span></div></div>
       <div class="monat"><button type="button" id="so-zurueck" aria-label="Voriger Monat"><svg class="i"><use href="#i-links"/></svg></button><h2 id="so-monat"></h2><button type="button" id="so-vor" aria-label="Nächster Monat"><svg class="i"><use href="#i-rechts"/></svg></button></div>
       <div id="so-tabelle"></div>
-      <p class="klein">Zeiten für 3580 Horn bei freiem Horizont. Hinter Hügeln und Wald erscheint die Sonne später und verschwindet früher.</p>
+      <p class="klein">Zeiten für 3580 Horn bei freiem Horizont. Hinter Hügeln und Wald erscheinen Sonne und Mond später und verschwinden früher.</p>
+      <p class="klein">Wetterdaten: GeoSphere Austria (CC BY 4.0). Messwerte von der Station Horn, Vorhersage fürs Revier.</p>
     </section>
 
     <section id="strecke" hidden>
@@ -328,7 +395,8 @@ dd{font-weight:600;overflow-wrap:anywhere}
   </main>
   <nav aria-label="Hauptmenü">
     <a href="#tagebuch"><svg class="i"><use href="#i-buch"/></svg><span>Tagebuch</span></a>
-    <a href="#sonne"><svg class="i"><use href="#i-sonne"/></svg><span>Sonne</span></a>
+    <a href="#karte"><svg class="i"><use href="#i-karte"/></svg><span>Karte</span></a>
+    <a href="#wetter"><svg class="i"><use href="#i-wetter"/></svg><span>Wetter</span></a>
     <a href="#strecke"><svg class="i"><use href="#i-liste"/></svg><span>Strecke</span></a>
     <button type="button" id="neu" aria-label="Neuer Eintrag"><svg class="i"><use href="#i-plus"/></svg><span>Eintrag</span></button>
   </nav>

@@ -61,7 +61,7 @@ const gesehen = () => merk.setz('gesehen', new Date().toISOString());
 const istNeu = e => !!S.slot && e.jaeger !== S.slot && e.ankunft > grenze;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { weg = Date.now(); gesehen(); return; }
-  if (!$('sonne').hidden && SO.heute !== heute()) sonneHeute();
+  if (!$('wetter').hidden) { if (SO.heute !== heute()) sonneHeute(); zeigeWetter(); }
   if (weg && Date.now() - weg > 60000) { grenze = new Date(weg).toISOString(); maleListe(); }
 });
 
@@ -105,7 +105,7 @@ let schluessel = merk.lies('schluessel', '');
 class Halt extends Error { constructor(art, status) { super(art); this.art = art; this.status = status; } }
 
 async function gh(pfad, {methode = 'GET', koerper, annahme = 'application/vnd.github+json', als = 'json', key = schluessel} = {}) {
-  const stopp = new AbortController(), uhr = setTimeout(() => stopp.abort(), koerper ? 120000 : 45000);
+  const stopp = new AbortController(), uhr = setTimeout(() => stopp.abort(), koerper || als === 'arrayBuffer' ? 120000 : 45000);
   try {
     let r;
     try {
@@ -260,6 +260,8 @@ async function runde() {
     await legFotoAb(f, daten, 'ok', fernF.get(f));
     A.fotos--; maleStand(); fuelle(document);
   });
+  /* 4. Karten fürs Revier holen */
+  if (kopf && !baum.truncated) await holeKarten(baum.tree);
   A.kopf = geschrieben || unklar ? null : kopf;
 }
 
@@ -400,43 +402,273 @@ async function csv() {
    Rechnet am Gerät, braucht kein Netz. Formeln nach NOAA: Oberrand der Sonne am freien Horizont (−0,833°). */
 const HORN = {breite: 48.665, laenge: 15.656};
 const uhrzeit = new Intl.DateTimeFormat('de-AT', {timeZone: 'Europe/Vienna', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+/* Ort der Sonne: Länge in der Ekliptik, Schiefe der Erdachse, Höhe über dem Äquator, Zeitgleichung in Minuten */
+function sonnenort(ms) {
+  const g = Math.PI / 180, T = (ms - Date.UTC(2000, 0, 1, 12)) / 3155760000000;
+  const L = (280.46646 + T * (36000.76983 + T * 0.0003032)) * g, M = (357.52911 + T * (35999.05029 - T * 0.0001537)) * g, e = 0.016708634 - T * 0.000042037;
+  const mitte = ((1.914602 - T * 0.004817) * Math.sin(M) + (0.019993 - T * 0.000101) * Math.sin(2 * M) + 0.000289 * Math.sin(3 * M)) * g, knoten = (125.04 - 1934.136 * T) * g;
+  const lang = L + mitte - (0.00569 + 0.00478 * Math.sin(knoten)) * g, schief = (23.439291 - 0.0130042 * T + 0.00256 * Math.cos(knoten)) * g, y = Math.tan(schief / 2) ** 2;
+  const gleichung = 4 / g * (y * Math.sin(2 * L) - 2 * e * Math.sin(M) + 4 * e * y * Math.sin(M) * Math.cos(2 * L) - y * y / 2 * Math.sin(4 * L) - 1.25 * e * e * Math.sin(2 * M));
+  return {lang, schief, hoehe: Math.asin(Math.sin(schief) * Math.sin(lang)), gleichung};
+}
 function sonne(datum) {
   const g = Math.PI / 180, [j, m, t] = datum.split('-').map(Number), mittag = Date.UTC(j, m - 1, t, 12) - HORN.laenge * 240000;
-  const lage = ms => {
-    const T = (ms - Date.UTC(2000, 0, 1, 12)) / 3155760000000;
-    const L = (280.46646 + T * (36000.76983 + T * 0.0003032)) * g, M = (357.52911 + T * (35999.05029 - T * 0.0001537)) * g, e = 0.016708634 - T * 0.000042037;
-    const mitte = ((1.914602 - T * 0.004817) * Math.sin(M) + (0.019993 - T * 0.000101) * Math.sin(2 * M) + 0.000289 * Math.sin(3 * M)) * g, knoten = (125.04 - 1934.136 * T) * g;
-    const lang = L + mitte - (0.00569 + 0.00478 * Math.sin(knoten)) * g, schief = (23.439291 - 0.0130042 * T + 0.00256 * Math.cos(knoten)) * g, y = Math.tan(schief / 2) ** 2;
-    const gleichung = 4 / g * (y * Math.sin(2 * L) - 2 * e * Math.sin(M) + 4 * e * y * Math.sin(M) * Math.cos(2 * L) - y * y / 2 * Math.sin(4 * L) - 1.25 * e * e * Math.sin(2 * M));
-    return {hoehe: Math.asin(Math.sin(schief) * Math.sin(lang)), gleichung};
-  };
   return [-1, 1].map(seite => {
     let ms = mittag;
     for (let i = 0; i < 4; i++) {
-      const {hoehe, gleichung} = lage(ms), b = HORN.breite * g;
+      const {hoehe, gleichung} = sonnenort(ms), b = HORN.breite * g;
       const bogen = Math.acos((Math.sin(-0.833 * g) - Math.sin(b) * Math.sin(hoehe)) / (Math.cos(b) * Math.cos(hoehe))) / g;
       ms = mittag + (seite * bogen * 4 - gleichung) * 60000;
     }
     return uhrzeit.format(Math.round(ms / 60000) * 60000);
   });
 }
+
+/* ---------- Mond ----------
+   Rechnet am Gerät, braucht kein Netz. Formeln nach Meeus, „Astronomical Algorithms“, Kapitel 47 (größte Glieder). */
+const MOND_L = [[0,0,1,0,6288774,-20905355],[2,0,-1,0,1274027,-3699111],[2,0,0,0,658314,-2955968],[0,0,2,0,213618,-569925],[0,1,0,0,-185116,48888],[0,0,0,2,-114332,-3149],[2,0,-2,0,58793,246158],[2,-1,-1,0,57066,-152138],[2,0,1,0,53322,-170733],[2,-1,0,0,45758,-204586],[0,1,-1,0,-40923,-129620],[1,0,0,0,-34720,108743],[0,1,1,0,-30383,104755],[2,0,0,-2,15327,10321],[0,0,1,2,-12528,0],[0,0,1,-2,10980,79661],[4,0,-1,0,10675,-34782],[0,0,3,0,10034,-23210],[4,0,-2,0,8548,-21636],[2,1,-1,0,-7888,24208],[2,1,0,0,-6766,30824],[1,0,-1,0,-5163,-8379],[1,1,0,0,4987,-16675],[2,-1,1,0,4036,-12831],[2,0,2,0,3994,-10445],[4,0,0,0,3861,-11650],[2,0,-3,0,3665,14403]];
+const MOND_B = [[0,0,0,1,5128122],[0,0,1,1,280602],[0,0,1,-1,277693],[2,0,0,-1,173237],[2,0,-1,1,55413],[2,0,-1,-1,46271],[2,0,0,1,32573],[0,0,2,1,17198],[2,0,1,-1,9266],[0,0,2,-1,8822],[2,-1,0,-1,8216],[2,0,-2,-1,4324],[2,0,1,1,4200],[2,1,0,-1,-3359],[2,-1,-1,1,2463],[2,-1,0,1,2211],[2,-1,-1,-1,2065],[0,1,-1,-1,-1870],[4,0,-1,-1,1828],[0,1,0,1,-1794]];
+function mondort(ms) {
+  const g = Math.PI / 180, T = (ms + 69000 - Date.UTC(2000, 0, 1, 12)) / 3155760000000, E = 1 - 0.002516 * T;
+  const D = (297.8501921 + 445267.1114034 * T) * g, M = (357.5291092 + 35999.0502909 * T) * g, N = (134.9633964 + 477198.8675055 * T) * g, F = (93.272095 + 483202.0175233 * T) * g, L = 218.3164477 + 481267.88123421 * T;
+  const summe = (liste, tu, i) => liste.reduce((s, z) => s + z[i] * (z[1] ? E : 1) * tu(z[0] * D + z[1] * M + z[2] * N + z[3] * F), 0);
+  const lang = (L + (summe(MOND_L, Math.sin, 4) + 3958 * Math.sin((119.75 + 131.849 * T) * g) + 1962 * Math.sin(L * g - F)) / 1e6) * g;
+  const breit = (summe(MOND_B, Math.sin, 4) - 2235 * Math.sin(L * g) + 382 * Math.sin((313.45 + 481266.484 * T) * g)) / 1e6 * g;
+  return {lang, breit, weite: 385000.56 + summe(MOND_L, Math.cos, 5) / 1000};
+}
+/* Höhe des Mondes über dem Auf- und Untergangspunkt in Horn */
+function mondhoehe(ms) {
+  const g = Math.PI / 180, {lang, breit, weite} = mondort(ms), {schief} = sonnenort(ms), b = HORN.breite * g;
+  const auf = Math.atan2(Math.sin(lang) * Math.cos(schief) - Math.tan(breit) * Math.sin(schief), Math.cos(lang)), hoch = Math.asin(Math.sin(breit) * Math.cos(schief) + Math.cos(breit) * Math.sin(schief) * Math.sin(lang));
+  const stern = (280.46061837 + 360.98564736629 * (ms - Date.UTC(2000, 0, 1, 12)) / 86400000 + HORN.laenge) * g;
+  return Math.asin(Math.sin(b) * Math.sin(hoch) + Math.cos(b) * Math.cos(hoch) * Math.cos(stern - auf)) / g - (0.7275 * Math.asin(6378.14 / weite) / g - 0.5667);
+}
+/* Winkel zwischen Mond und Sonne: 0 Neumond, 90 erstes Viertel, 180 Vollmond, 270 letztes Viertel */
+const mondwinkel = ms => { const w = (mondort(ms).lang - sonnenort(ms + 69000).lang) * 180 / Math.PI % 360; return w < 0 ? w + 360 : w; };
+function mondlicht(ms) {
+  const {lang, breit, weite} = mondort(ms), w = Math.acos(Math.cos(breit) * Math.cos(lang - sonnenort(ms).lang)), R = 149597870;
+  return (1 + Math.cos(Math.atan2(R * Math.sin(w), weite - R * Math.cos(w)))) / 2;
+}
+const halbiere = (f, a, b) => { const vor = f(a) > 0; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (f(m) > 0 === vor) a = m; else b = m; } return b; };
+/* Tagesbeginn in Österreich, auch an den Tagen der Zeitumstellung */
+const tagBeginn = datum => { const [j, m, t] = datum.split('-').map(Number), ms = Date.UTC(j, m - 1, t); return ms - parseInt(uhrzeit.format(ms)) * 3600000; };
+const tagDanach = (datum, n = 1) => { const [j, m, t] = datum.split('-').map(Number); return datumVon(new Date(j, m - 1, t + n)); };
+const PHASEN = ['Neumond', 'Erstes Viertel', 'Vollmond', 'Letztes Viertel'];
+/* Zeitpunkt, an dem der Mond die Phase n (0–3) erreicht, gesucht in [a, b] */
+function phase(n, a, b) {
+  const f = ms => { const w = (mondwinkel(ms) - n * 90 + 540) % 360 - 180; return w; };
+  for (let ms = a; ms < b; ms += 21600000) { const e = Math.min(b, ms + 21600000), v = f(ms), z = f(e); if (v < 0 && z >= 0 && z - v < 90) return halbiere(f, ms, e); }
+  return null;
+}
+function mond(datum, genau) {
+  const a = tagBeginn(datum), b = tagBeginn(tagDanach(datum)), abend = a + 75600000, r = {licht: mondlicht(abend), zu: mondwinkel(abend) < 180, phase: null, auf: null, unter: null};
+  for (let n = 0; n < 4; n++) { const p = phase(n, a, b); if (p) { r.phase = PHASEN[n]; r.wann = p; } }
+  if (genau) for (let ms = a, v = mondhoehe(a); ms < b; ms += 900000) {
+    const z = mondhoehe(Math.min(b, ms + 900000));
+    if (v > 0 !== z > 0) { const p = halbiere(mondhoehe, ms, Math.min(b, ms + 900000)); r[z > 0 ? 'auf' : 'unter'] ??= uhrzeit.format(Math.min(b - 60000, Math.round(p / 60000) * 60000)); }
+    v = z;
+  }
+  return r;
+}
+const mondBild = ({licht, zu}, px) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.500" fill="#3c4a45" stroke="#8d9a94" stroke-width=".8"/><path fill="#ffe7a3" d="M12 1.500A10.500 10.500 0 0 1 12 22.500A${Math.max(.01, Math.abs(1 - 2 * licht) * 10.5).toFixed(2)} 10.500 0 0 ${licht < .5 ? 0 : 1} 12 1.500z"${zu ? '' : ' transform="matrix(-1 0 0 1 24 0)"'}/></svg>`;
+function maleMond() {
+  const m = mond(SO.tag, true), a = tagBeginn(SO.tag), naechste = n => phase(n, a, a + 31 * 86400000);
+  $('mo-bild').innerHTML = mondBild(m, 58);
+  $('mo-name').textContent = m.phase ? `${m.phase} um ${uhrzeit.format(m.wann)}` : (m.zu ? 'Zunehmender Mond, ' : 'Abnehmender Mond, ') + Math.round(m.licht * 100) + ' %';
+  $('mo-zeiten').textContent = `Aufgang ${m.auf || 'keiner'}, Untergang ${m.unter || 'keiner'}`;
+  $('mo-naechste').textContent = [2, 0].map(n => [n, naechste(n)]).filter(([, p]) => p).sort((x, y) => x[1] - y[1]).map(([n, p]) => `${PHASEN[n]} ${tagKurz.format(p)}`).join(', ');
+}
+const tagKurz = new Intl.DateTimeFormat('de-AT', {timeZone: 'Europe/Vienna', day: 'numeric', month: 'numeric'}), tagName = new Intl.DateTimeFormat('de-AT', {timeZone: 'Europe/Vienna', weekday: 'short'});
+
+/* ---------- Wetter ----------
+   Freie Daten von GeoSphere Austria, ohne Anmeldung. Übertragen wird nur ein auf rund einen Kilometer gerundeter Ort.
+   Die letzten Werte bleiben am Gerät und werden ohne Netz mit ihrer Uhrzeit gezeigt. */
+const GEO = 'https://dataset.api.hub.geosphere.at/v1/', W = {laeuft: false, zuletzt: 0, fehler: false};
+async function geo(pfad) {
+  const stopp = new AbortController(), uhr = setTimeout(() => stopp.abort(), 20000);
+  try {
+    const r = await fetch(GEO + pfad, {cache: 'no-store', signal: stopp.signal}); if (!r.ok) throw new Error('Wetterdienst ' + r.status);
+    const d = await r.json(), p = d.features[0].properties.parameters;
+    return {t: d.timestamps.map(z => Date.parse(z.replace('+00:00', 'Z'))), ...Object.fromEntries(Object.keys(p).map(k => [k, p[k].data]))};
+  } finally { clearTimeout(uhr); }
+}
+async function holeWetter() {
+  if (W.laeuft || Date.now() - W.zuletzt < 60000) return;
+  W.laeuft = true;
+  const u = (await lager().then(c => c.match('karten/revier.json')).then(r => r?.json()).catch(() => null))?.ursprung || {lat: HORN.breite, lon: HORN.laenge};
+  const ort = `lat_lon=${u.lat.toFixed(2)},${u.lon.toFixed(2)}`, z = ms => new Date(ms).toISOString().slice(0, 16), jetzt = Date.now();
+  const teile = await Promise.allSettled([
+    geo(`station/historical/tawes-v1-10min?parameters=TL,RR,FFAM,FFX,DD&station_ids=11297&start=${z(jetzt - 86400000)}&end=${z(jetzt)}`),
+    geo(`timeseries/forecast/nowcast-v1-15min-1km?parameters=rr&${ort}`),
+    geo(`timeseries/forecast/ensemble-v2-1h-1km?parameters=2t_p50,tp_p50,tp_p90,sf_p50,tcc_p50,10u_p50,10v_p50&${ort}`)]);
+  const w = merk.lies('wetter', {});
+  teile.forEach((x, i) => { if (x.status === 'fulfilled') w[['station', 'bald', 'stunden'][i]] = x.value; });
+  merk.setz('wetter', w);
+  W.fehler = teile.some(x => x.status === 'rejected'); W.laeuft = false; if (!W.fehler) W.zuletzt = Date.now();
+  maleWetter();
+}
+const zahl = (n, k = 0) => n.toLocaleString('de-AT', {minimumFractionDigits: k, maximumFractionDigits: k});
+/* Pfeil zeigt, wohin der Wind weht */
+const pfeil = grad => `<svg class="i pfeil" style="transform:rotate(${Math.round(grad + 180)}deg)" aria-hidden="true"><use href="#i-pfeil"/></svg>`;
+function maleWetter() {
+  const {station: s, bald: b, stunden: v} = merk.lies('wetter', {}), jetzt = Date.now();
+  let i = s ? s.TL.findLastIndex(x => x != null) : -1;
+  $('w-zahlen').hidden = i < 0;
+  if (i >= 0) {
+    const alt = jetzt - s.t[i] > 3600000, tag = datumVon(new Date(s.t[i])) === heute() ? '' : tagKurz.format(s.t[i]) + ', ';
+    $('w-stand').textContent = (alt || W.fehler ? 'Gerade keine neuen Werte. ' : '') + `Stand ${tag}${uhrzeit.format(s.t[i])}`;
+    $('w-stand').classList.toggle('alt', alt);
+    $('w-temp').textContent = zahl(s.TL[i], 1);
+    const grad = s.DD[i], still = s.FFAM[i] == null || s.FFAM[i] < .3;
+    $('w-wind').innerHTML = (s.FFAM[i] == null ? '–' : zahl(s.FFAM[i] * 3.6)) + (still || grad == null ? '' : ' ' + pfeil(grad));
+    $('w-richtung').innerHTML = 'km/h ' + (still || grad == null ? 'Wind' : `aus ${WIND[Math.round(grad / 45) % 8 + 1]}`) + (s.FFX[i] == null ? '' : `, Böen ${zahl(s.FFX[i] * 3.6)}`);
+    $('w-nass').textContent = zahl(s.RR.reduce((a, x) => a + (x || 0), 0), 1);
+  } else $('w-stand').textContent = W.fehler ? 'Wetter braucht Netz. Sonne und Mond funktionieren auch ohne.' : 'Wetter wird geladen …';
+
+  /* Nächste drei Stunden in Viertelstunden */
+  const k = (b?.t || []).map((t, n) => [t, b.rr[n] || 0]).filter(([t]) => t > jetzt), erster = k.find(([, m]) => m >= .05), summe = k.reduce((a, [, m]) => a + m, 0);
+  $('w-regen').hidden = !k.length; $('w-balken').hidden = !erster;
+  if (k.length) {
+    const bis = uhrzeit.format(k.at(-1)[0]);
+    $('w-regen').textContent = !erster ? `Kein Niederschlag bis ${bis}` : `Niederschlag ${erster === k[0] ? 'jetzt' : 'ab ' + uhrzeit.format(erster[0] - 900000)}, bis ${bis} zusammen ${zahl(summe, 1)} mm`;
+    const hoch = Math.max(1, ...k.map(([, m]) => m));
+    $('w-balken').style.gridTemplateColumns = `repeat(${k.length},1fr)`;
+    $('w-balken').innerHTML = k.map(([, m]) => `<i style="height:${Math.round(m / hoch * 64)}px"></i>`).join('') + k.map(([t], n) => `<small>${n % 4 ? '' : uhrzeit.format(t - 900000)}</small>`).join('');
+  }
+
+  /* Vorhersage Stunde für Stunde */
+  let tag = '';
+  $('w-kopf').hidden = !v || v.t.at(-1) < jetzt;
+  $('w-streifen').innerHTML = (v?.t || []).map((t, n) => {
+    if (t < jetzt - 1800000) return '';
+    const name = tagName.format(t), neu = name !== tag; tag = name;
+    const mm = v.tp_p50[n] || 0, viel = v.tp_p90[n] || 0, wolken = v.tcc_p50[n], u = v['10u_p50'][n], w = v['10v_p50'][n], grad = Math.atan2(-u, -w) * 180 / Math.PI, d = datumVon(new Date(t)), [auf, unter] = sonne(d), hell = uhrzeit.format(t) > auf && uhrzeit.format(t) < unter;
+    const bild = mm >= .1 ? (v.sf_p50[n] > mm / 2 ? 'schnee' : 'regen') : wolken > 60 ? 'wolke' : hell ? (wolken > 25 ? 'wetter' : 'sonne') : 'nacht';
+    return `<div><span class="tag">${neu ? name : '&nbsp;'}</span><span>${uhrzeit.format(t)}</span><svg class="i"><use href="#i-${bild}"/></svg><b>${zahl(v['2t_p50'][n]).replace('-', '−').replace(/^−0$/, '0')}°</b><span class="nass">${mm >= .05 ? zahl(mm, 1) + ' mm' : viel >= .2 ? 'bis ' + zahl(viel, 1) : ''}</span><span>${pfeil(grad)} ${zahl(Math.hypot(u, w) * 3.6)}</span></div>`;
+  }).join('');
+}
+function zeigeWetter() { maleWetter(); holeWetter().catch(f => { W.laeuft = false; console.error(f); }); }
+setInterval(() => { if (!document.hidden && !$('wetter').hidden) zeigeWetter(); }, 300000);
+
 const SO = {tag: '', monat: '', heute: ''};
-/* Beim Öffnen: heute, vor dem Jahreswechsel der 1. Jänner 2027 */
-function sonneHeute() { const h = SO.heute = heute(); SO.tag = h < '2027-01-01' ? '2027-01-01' : h; SO.monat = SO.tag.slice(0, 7); maleSonne(); }
+function sonneHeute() { SO.tag = SO.heute = heute(); SO.monat = SO.tag.slice(0, 7); maleSonne(); }
 function maleSonne() {
   const [auf, unter] = sonne(SO.tag), [j, m] = SO.monat.split('-').map(Number);
   $('so-tag').value = SO.tag;
   $('so-name').textContent = (SO.tag === heute() ? 'Heute, ' : '') + fmt(SO.tag, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
   $('so-auf').textContent = auf; $('so-unter').textContent = unter;
+  maleMond();
   $('so-monat').textContent = fmt(SO.monat + '-01', {month: 'long', year: 'numeric'});
   /* Letzter Sonntag im März und Oktober: Uhren werden umgestellt */
   const umstellung = d => d.getDay() === 0 && d.getDate() > 24 ? {2: 'Sommerzeit beginnt', 9: 'Sommerzeit endet'}[d.getMonth()] : '';
-  $('so-tabelle').innerHTML = `<table><thead><tr><th>Tag</th><th>Aufgang</th><th>Untergang</th></tr></thead><tbody>${Array.from({length: new Date(j, m, 0).getDate()}, (_, i) => {
-    const d = new Date(j, m - 1, i + 1), s = datumVon(d), [a, u] = sonne(s), hinweis = umstellung(d);
-    return `<tr${s === SO.tag ? ' class="gewaehlt"' : ''}><td>${fmt(s, {weekday: 'short'})}, ${i + 1}.${hinweis ? `<small>${hinweis}</small>` : ''}</td><td>${a}</td><td>${u}</td></tr>`;
+  $('so-tabelle').innerHTML = `<table><thead><tr><th>Tag</th><th>Sonne auf</th><th>unter</th><th>Mond</th></tr></thead><tbody>${Array.from({length: new Date(j, m, 0).getDate()}, (_, i) => {
+    const d = new Date(j, m - 1, i + 1), s = datumVon(d), [a, u] = sonne(s), mo = mond(s), hinweis = umstellung(d) || mo.phase || '';
+    return `<tr data-tag="${s}"${s === SO.tag ? ' class="gewaehlt"' : ''}><td>${fmt(s, {weekday: 'short'})}, ${i + 1}.${hinweis ? `<small>${hinweis}</small>` : ''}</td><td>${a}</td><td>${u}</td><td>${mondBild(mo, 22)}${Math.round(mo.licht * 100)} %</td></tr>`;
   }).join('')}</tbody></table>`;
 }
 const blaettere = n => { const [j, m] = SO.monat.split('-').map(Number); SO.monat = datumVon(new Date(j, m - 1 + n, 1)).slice(0, 7); maleSonne(); };
+
+/* ---------- Karte ----------
+   Grenzen, Hochstände und Luftbilder liegen nur im privaten Bereich (karten/) und werden am Gerät abgelegt.
+   Gerechnet wird in Metern ab einem Ursprung: x nach Osten, y nach Süden. s = Bildpunkte je Meter. */
+const K = {d: null, bilder: new Map(), wahl: merk.lies('karte', ''), x: 0, y: 0, s: 0, b: 0, h: 0, dpr: 1, plan: 0};
+const lager = () => caches.open('jagd-karten');
+async function holeKarten(baum) {
+  const c = await lager(), hat = merk.lies('kartenstand', {}), fern = new Map();
+  for (const t of baum) { const m = /^karten\/([\w-]+\.(?:json|jpg))$/.exec(t.path); if (m) fern.set(m[1], t.sha); }
+  for (const [n, sha] of [...fern].sort((a, b) => b[0].endsWith('.json') - a[0].endsWith('.json'))) {
+    if (hat[n] === sha && await c.match('karten/' + n)) continue;
+    await c.put('karten/' + n, new Response(await gh('/git/blobs/' + sha, {annahme: 'application/vnd.github.raw+json', als: 'arrayBuffer'})));
+    hat[n] = sha; merk.setz('kartenstand', hat);
+    if (!$('karte').hidden) await ladeKarte();
+  }
+  for (const n in hat) if (!fern.has(n)) { await c.delete('karten/' + n); delete hat[n]; merk.setz('kartenstand', hat); }
+}
+async function ladeKarte() {
+  const c = await lager(), stand = merk.lies('kartenstand', {}), d = await c.match('karten/revier.json').then(r => r?.json()).catch(() => null);
+  K.d = d?.karten?.length ? d : null;
+  $('k-leer').hidden = !!K.d; $('k-fuss').hidden = $('k-zoom').hidden = !K.d;
+  if (!K.d) return;
+  $('k-quelle').textContent = d.quelle || '';
+  if (!d.karten.some(k => k.id === K.wahl)) K.wahl = d.karten[0].id;
+  $('k-wahl').innerHTML = d.karten.map(k => `<label><input type="radio" name="karte" value="${esc(k.id)}"${k.id === K.wahl ? ' checked' : ''}><span>${esc(k.name)}</span></label>`).join('');
+  messe();
+  for (const {bild} of d.karten) {
+    if (K.bilder.get(bild)?.sha === stand[bild]) continue;
+    const r = await c.match('karten/' + bild); if (!r) continue;
+    const x = new Image(); x.onload = male; x.src = URL.createObjectURL(await r.blob());
+    K.bilder.set(bild, {sha: stand[bild], x});
+  }
+}
+const breite = k => k.rahmen[2] - k.rahmen[0];
+const passt = ({ziel: [l, o, r, u]}) => Math.min(K.b / (r - l), K.h / (u - o));
+const groesste = () => K.d.karten.reduce((a, b) => breite(b) > breite(a) ? b : a);
+/* Größe der Zeichenfläche übernehmen; beim ersten Mal den gewählten Ausschnitt zeigen */
+function messe() {
+  const c = $('k-bild'), b = c.clientWidth, h = c.clientHeight, dpr = Math.min(devicePixelRatio || 1, 3);
+  if (!b || !h) return;
+  if (b !== K.b || h !== K.h || dpr !== K.dpr) { Object.assign(K, {b, h, dpr}); c.width = Math.round(b * dpr); c.height = Math.round(h * dpr); }
+  if (K.d && !K.s) zeigeKarte(K.wahl); else begrenze();
+}
+function zeigeKarte(id) {
+  const k = K.d.karten.find(k => k.id === id), [l, o, r, u] = k.ziel;
+  K.wahl = id; merk.setz('karte', id);
+  Object.assign(K, {x: (l + r) / 2, y: (o + u) / 2, s: passt(k)});
+  begrenze();
+}
+function begrenze() {
+  if (!K.d || !K.b) return;
+  const g = groesste(), [l, o, r, u] = g.rahmen;
+  K.s = Math.min(10, Math.max(passt(g), K.s));
+  /* Der Rand des Luftbilds bleibt außerhalb des Bildschirms, solange es groß genug ist */
+  const halt = (v, a, b, halb) => b - a <= 2 * halb ? (a + b) / 2 : Math.min(b - halb, Math.max(a + halb, v));
+  K.x = halt(K.x, l, r, K.b / 2 / K.s); K.y = halt(K.y, o, u, K.h / 2 / K.s);
+  male();
+}
+const schiebe = (dx, dy) => { K.x -= dx / K.s; K.y -= dy / K.s; begrenze(); };
+function zoome(f, px = K.b / 2, py = K.h / 2) {
+  if (!K.d) return;
+  const s = Math.min(10, Math.max(passt(groesste()), K.s * f)), dx = px - K.b / 2, dy = py - K.h / 2;
+  K.x += dx / K.s - dx / s; K.y += dy / K.s - dy / s; K.s = s; begrenze();
+}
+const male = () => { K.plan ||= requestAnimationFrame(() => { K.plan = 0; zeichne(); }); };
+/* GPS-Ort in Meter ab Ursprung */
+function inMeter({lat, lon}) {
+  const {lat: a, lon: b} = K.d.ursprung, g = Math.PI / 180, umfang = 40075016.686 * Math.cos(a * g), m = w => Math.asinh(Math.tan(w * g)) / (2 * Math.PI);
+  return [(lon - b) / 360 * umfang, (m(a) - m(lat)) * umfang];
+}
+function zeichne() {
+  if (!K.d || !K.b) return;
+  const x = $('k-bild').getContext('2d'), X = v => (v - K.x) * K.s + K.b / 2, Y = v => (v - K.y) * K.s + K.h / 2;
+  x.setTransform(K.dpr, 0, 0, K.dpr, 0, 0); x.clearRect(0, 0, K.b, K.h);
+  for (const k of [...K.d.karten].sort((a, b) => breite(b) - breite(a))) {
+    const b = K.bilder.get(k.bild)?.x, [l, o, r, u] = k.rahmen;
+    if (b?.complete && b.naturalWidth) x.drawImage(b, X(l), Y(o), (r - l) * K.s, (u - o) * K.s);
+  }
+  const linie = (ringe, farbe, dicke, fuellung) => {
+    x.beginPath();
+    for (const r of ringe) { r.forEach(([a, b], i) => i ? x.lineTo(X(a), Y(b)) : x.moveTo(X(a), Y(b))); x.closePath(); }
+    if (fuellung) { x.fillStyle = fuellung; x.fill(); }
+    x.lineJoin = 'round'; x.strokeStyle = 'rgb(0 0 0/.55)'; x.lineWidth = dicke + 2.5; x.stroke(); x.strokeStyle = farbe; x.lineWidth = dicke; x.stroke();
+  };
+  const schrift = (t, a, b, gr) => { x.font = `700 ${gr}px "Hanken Grotesk",system-ui,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 3.5; x.strokeStyle = 'rgb(0 0 0/.75)'; x.strokeText(t, a, b); x.fillStyle = '#fff'; x.fillText(t, a, b); };
+  const gs = K.d.grundstuecke || [];
+  linie(K.d.grenze || [], '#ffe08a', 3);
+  linie(gs.flatMap(g => g.ringe), '#ff6a1f', K.s > .4 ? 2 : 1.2, 'rgb(255 106 31/.1)');
+  const belegt = [], frei = (a, b, w, h) => !belegt.some(([p, q, i, j]) => Math.abs(a - p) < (w + i) / 2 && Math.abs(b - q) < (h + j) / 2);
+  for (const h of K.d.staende || []) {
+    const m = inMeter(h), a = X(m[0]), b = Y(m[1]);
+    if (a < -80 || b < -40 || a > K.b + 80 || b > K.h + 40) continue;
+    x.beginPath(); x.arc(a, b, 14, 0, 7); x.fillStyle = '#14392c'; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
+    x.beginPath(); x.moveTo(a - 6, b - 5); x.lineTo(a + 6, b - 7); x.moveTo(a - 4, b - 5); x.lineTo(a - 4, b); x.lineTo(a + 4, b); x.lineTo(a + 4, b - 6); x.moveTo(a - 3, b); x.lineTo(a - 5, b + 8); x.moveTo(a + 3, b); x.lineTo(a + 5, b + 8); x.moveTo(a - 4, b + 4); x.lineTo(a + 4, b + 4); x.lineCap = 'round'; x.stroke();
+    belegt.push([a, b, 30, 30]);
+    if (K.s > .25) { schrift(h.name || 'Hochstand', a, b + 25, 14); belegt.push([a, b + 25, x.measureText(h.name || 'Hochstand').width, 16]); }
+  }
+  /* Grundstücksnummern nur dort, wo Platz ist – näher heran erscheinen alle */
+  if (K.s > .8) for (const g of gs) { const a = X(g.mitte[0]), b = Y(g.mitte[1]); if (frei(a, b, 48, 16)) { schrift(g.nr, a, b, 13); belegt.push([a, b, 48, 16]); } }
+  const m = [1000, 500, 200, 100, 50, 20, 10, 5].find(n => n * K.s <= 110) || 5;
+  $('k-mass').style.width = m * K.s + 'px'; $('k-meter').textContent = m >= 1000 ? m / 1000 + ' km' : m + ' m';
+}
 
 /* ---------- Detail ---------- */
 function zeigeDetail(id) {
@@ -612,10 +844,12 @@ async function verbinde(ev) {
 
 /* ---------- Ansicht ---------- */
 function route() {
-  const seiten = {tagebuch: 'Jagdtagebuch', sonne: 'Sonne', strecke: 'Strecke'}, da = Object.hasOwn(seiten, location.hash.slice(1)) ? location.hash.slice(1) : 'tagebuch';
+  const seiten = {tagebuch: 'Jagdtagebuch', karte: 'Karte', wetter: 'Wetter', strecke: 'Strecke'}, da = Object.hasOwn(seiten, location.hash.slice(1)) ? location.hash.slice(1) : 'tagebuch';
   for (const n in seiten) $(n).hidden = n !== da;
   $('titel').textContent = seiten[da];
-  if (da === 'sonne') sonneHeute();
+  $('rolle').classList.toggle('voll', da === 'karte');
+  if (da === 'wetter') { sonneHeute(); zeigeWetter(); }
+  if (da === 'karte') ladeKarte().catch(console.error);
   document.querySelectorAll('nav a').forEach(a => a.hash === '#' + da ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('rolle').scrollTop = 0;
 }
@@ -650,7 +884,34 @@ $('entwuerfe').addEventListener('click', ev => {
 $('jahr').onchange = ev => { S.jahr = +ev.target.value; maleStrecke(); };
 $('beginn').onchange = ev => { S.beginn = +ev.target.value; merk.setz('beginn', S.beginn); S.jahr = null; maleStrecke(); };
 $('csv').onclick = csv;
+/* Karte: ein Finger verschiebt, zwei Finger vergrößern, zweimal tippen vergrößert */
+{
+  const b = $('k-bild'), finger = new Map(); let weit = 0, letzter = 0;
+  const wo = ev => { const r = b.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+  b.addEventListener('pointerdown', ev => { b.setPointerCapture(ev.pointerId); finger.set(ev.pointerId, wo(ev)); weit = finger.size > 1 ? 99 : 0; });
+  b.addEventListener('pointermove', ev => {
+    const alt = finger.get(ev.pointerId); if (!alt || !K.d) return;
+    const neu = wo(ev), dx = neu[0] - alt[0], dy = neu[1] - alt[1], zweiter = [...finger].find(([i]) => i !== ev.pointerId)?.[1];
+    finger.set(ev.pointerId, neu); weit += Math.hypot(dx, dy);
+    if (!zweiter) { schiebe(dx, dy); return; }
+    const vor = Math.hypot(alt[0] - zweiter[0], alt[1] - zweiter[1]), nach = Math.hypot(neu[0] - zweiter[0], neu[1] - zweiter[1]);
+    schiebe(dx / 2, dy / 2);
+    if (vor > 10 && nach > 10) zoome(nach / vor, (neu[0] + zweiter[0]) / 2, (neu[1] + zweiter[1]) / 2);
+  });
+  b.addEventListener('pointerup', ev => {
+    finger.delete(ev.pointerId);
+    if (weit > 12) { letzter = 0; return; }
+    if (ev.timeStamp - letzter < 350) { letzter = 0; zoome(2, ...wo(ev)); } else letzter = ev.timeStamp;
+  });
+  b.addEventListener('pointercancel', ev => finger.delete(ev.pointerId));
+  b.addEventListener('wheel', ev => { ev.preventDefault(); zoome(Math.exp(-ev.deltaY * .002), ...wo(ev)); }, {passive: false});
+  $('karte').addEventListener('gesturestart', ev => ev.preventDefault());
+  $('k-zoom').onclick = ev => { const k = ev.target.closest('[data-zoom]'); if (k) zoome(+k.dataset.zoom); };
+  $('k-wahl').onclick = ev => { if (ev.target.name === 'karte') zeigeKarte(ev.target.value); };
+  new ResizeObserver(messe).observe(b);
+}
 $('so-tag').onchange = ev => { if (ev.target.value) { SO.tag = ev.target.value; SO.monat = SO.tag.slice(0, 7); } maleSonne(); };
+$('so-tabelle').onclick = ev => { const z = ev.target.closest('[data-tag]'); if (z) { SO.tag = z.dataset.tag; maleSonne(); $('so-kopf').scrollIntoView({block: 'start'}); } };
 $('so-zurueck').onclick = () => blaettere(-1);
 $('so-vor').onclick = () => blaettere(1);
 $('d-zu').onclick = () => $('detail').close();
