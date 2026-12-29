@@ -66,7 +66,7 @@ document.addEventListener('visibilitychange', () => {
   if (P.an && !$('karte').hidden) { starteOrt(); maleOrt(); }
   if (SZ.heute !== heute()) maleSchuss();
   if (!$('wetter').hidden && SO.heute !== heute()) sonneHeute();
-  if (!($('wetter').hidden && $('karte').hidden)) zeigeWetter();
+  ladeWetter();
   if (weg && Date.now() - weg > 60000) { grenze = new Date(weg).toISOString(); maleListe(); }
 });
 
@@ -696,6 +696,8 @@ function maleRose() {
 }
 
 function zeigeWetter() { maleWetter(); holeWetter().catch(f => { W.laeuft = false; console.error(f); }); }
+/* Bei jedem Öffnen, egal welcher Reiter offen ist: so sind Wetter und Wind im Revier auch ohne Netz da */
+function ladeWetter() { if (S.slot) zeigeWetter(); }
 setInterval(() => { if (!document.hidden && !($('wetter').hidden && $('karte').hidden)) zeigeWetter(); }, 300000);
 
 const SO = {tag: '', monat: '', heute: ''};
@@ -1294,11 +1296,11 @@ async function los() {
   $('f-wind').innerHTML = '<option value=""></option>' + WIND.map(w => `<option>${w}</option>`).join('');
   $('f-temp').innerHTML = '<option value=""></option>' + Array.from({length: 66}, (_, i) => 35 - i).map(t => `<option value="${t}">${String(t).replace('-', '−')} °C</option>`).join('');
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
-  route(); maleEntwuerfe(); melde_an(merk.lies('slot', null));
+  route(); maleEntwuerfe(); melde_an(merk.lies('slot', null)); ladeWetter();
   try { await lade(); } catch (f) { console.error(f); $('stand').innerHTML = '<p class="hinweis">Der Speicher auf diesem Gerät ist nicht erreichbar. Schließe die App und öffne sie neu.</p>'; return; }
   await raeumeAuf();
   abgleich();
-  addEventListener('online', () => plane(500));
+  addEventListener('online', () => { plane(500); setTimeout(ladeWetter, 500); });
   addEventListener('offline', maleStand);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { plane(300); navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {}); } });
   setInterval(() => { if (!document.hidden) abgleich(); }, 60000);
