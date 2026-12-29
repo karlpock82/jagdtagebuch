@@ -177,9 +177,18 @@ main.voll{overflow:hidden}
 #k-zoom{position:absolute;right:var(--rechts);bottom:16px;display:grid;gap:10px}
 #k-zoom button{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--bg);box-shadow:0 1px 5px rgb(0 0 0/.35)}
 #k-fuss{position:absolute;left:var(--links);bottom:12px;max-width:calc(100% - 120px);color:#fff;font-size:12px;line-height:1.3;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
+#k-setzen{position:absolute;left:var(--links);bottom:80px;max-width:calc(100% - 100px);min-height:48px;padding:0 18px 0 14px;border-radius:999px;display:flex;align-items:center;gap:8px;font-weight:700;background:var(--bg);box-shadow:0 1px 5px rgb(0 0 0/.35)}
+@media(max-width:350px){#k-setzen{padding:0 16px}#k-setzen svg{display:none}}
+#k-ort{position:absolute;top:calc(66px + var(--oben));left:var(--links);max-width:calc(100% - var(--links) - var(--rechts));margin:0;padding:8px 14px;border-radius:14px;background:var(--bg);font-size:15px;font-weight:600;line-height:1.35;box-shadow:0 1px 5px rgb(0 0 0/.35)}
 #k-mass{border:solid #fff;border-width:0 2px 2px;height:8px;margin-bottom:4px;box-shadow:0 1px 2px rgb(0 0 0/.6)}
 #k-meter{font-size:14px;font-weight:700}
 #karte .leer{padding:calc(90px + var(--oben)) var(--rechts) 0 var(--links)}
+
+/* Hochstand: kleines Fenster oben, damit die Tastatur nichts verdeckt */
+#hochstand{height:fit-content;width:calc(100% - 20px);max-width:520px;margin:calc(var(--oben) + 10px) auto auto;border-radius:18px}
+#hochstand>.inhalt{padding-bottom:18px}
+#h-info{margin:12px 0 0;font-weight:600;line-height:1.4}
+#h-orte{margin-top:10px}
 
 /* Fenster */
 dialog{border:0;padding:0;margin:auto 0 0;background:var(--bg);color:var(--ink);width:100%;height:calc(100% - var(--oben) - 10px);max-width:none;max-height:none;overflow:hidden;border-radius:18px 18px 0 0;transition:transform .2s ease-out}
@@ -291,6 +300,7 @@ dd{font-weight:600;overflow-wrap:anywhere}
   <symbol id="i-schnee" viewBox="0 0 24 24"><path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500"/></symbol>
   <symbol id="i-nacht" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></symbol>
   <symbol id="i-pfeil" viewBox="0 0 24 24"><path d="M12 21V4M5.500 10.500 12 4l6.500 6.500"/></symbol>
+  <symbol id="i-ort" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
   <symbol id="i-links" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-rechts" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
   <symbol id="i-bild" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z"/></symbol>
@@ -346,7 +356,9 @@ dd{font-weight:600;overflow-wrap:anywhere}
       <div class="leer" id="k-leer"><h2>Karte noch nicht geladen</h2><p>Sie kommt von selbst, sobald du Netz hast. Danach funktioniert sie auch ohne Netz.</p></div>
       <div class="chips" id="k-wahl" role="radiogroup" aria-label="Ausschnitt"></div>
       <div id="k-fuss" hidden><span id="k-meter"></span><div id="k-mass"></div><span id="k-quelle"></span></div>
-      <div id="k-zoom" hidden><button type="button" data-zoom="1.6" aria-label="Vergrößern"><svg class="i"><use href="#i-plus"/></svg></button><button type="button" data-zoom=".625" aria-label="Verkleinern"><svg class="i"><use href="#i-minus"/></svg></button></div>
+      <p id="k-ort" role="status" hidden></p>
+      <button type="button" id="k-setzen" hidden><svg class="i"><use href="#i-plus"/></svg>Hochstand hier speichern</button>
+      <div id="k-zoom" hidden><button type="button" id="k-ich" aria-label="Meinen Standort zeigen"><svg class="i"><use href="#i-ort"/></svg></button><button type="button" data-zoom="1.6" aria-label="Vergrößern"><svg class="i"><use href="#i-plus"/></svg></button><button type="button" data-zoom=".625" aria-label="Verkleinern"><svg class="i"><use href="#i-minus"/></svg></button></div>
     </section>
 
     <section id="wetter" hidden>
@@ -453,6 +465,16 @@ dd{font-weight:600;overflow-wrap:anywhere}
   <header><h2 id="d-titel"></h2><button type="button" id="d-zu" aria-label="Schließen"><svg class="i"><use href="#i-zu"/></svg></button></header>
   <div class="inhalt" id="d-inhalt"></div>
   <footer id="d-fuss"><button type="button" class="knopf rot" id="d-weg">Löschen</button><button type="button" class="knopf haupt" id="d-bearbeiten">Bearbeiten</button></footer>
+</dialog>
+
+<dialog id="hochstand" aria-labelledby="h-titel">
+  <header><h2 id="h-titel"></h2><button type="button" id="h-zu" aria-label="Schließen"><svg class="i"><use href="#i-zu"/></svg></button></header>
+  <div class="inhalt">
+    <label class="feld">Name<input type="text" id="h-name" maxlength="40" autocomplete="off" autocorrect="off" autocapitalize="sentences" enterkeyhint="done" placeholder="z. B. Hochsitz am Bach"></label>
+    <div class="schnell" id="h-orte" aria-label="Namen aus dem Tagebuch"></div>
+    <p id="h-info" role="status"></p>
+  </div>
+  <footer><button type="button" class="knopf rot" id="h-weg">Löschen</button><button type="button" class="knopf haupt" id="h-sichern">Speichern</button></footer>
 </dialog>
 
 <div id="toast" role="status" hidden><span></span><button type="button" hidden>Rückgängig</button></div>

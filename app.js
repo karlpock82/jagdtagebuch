@@ -62,7 +62,8 @@ const gesehen = () => merk.setz('gesehen', new Date().toISOString());
 const autor = e => e.autor || e.jaeger;
 const istNeu = e => !!S.slot && autor(e) !== S.slot && e.ankunft > grenze;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { weg = Date.now(); gesehen(); return; }
+  if (document.hidden) { weg = Date.now(); gesehen(); stoppeOrt(); return; }
+  if (P.an && !$('karte').hidden) { starteOrt(); maleOrt(); }
   if (!$('wetter').hidden) { if (SO.heute !== heute()) sonneHeute(); zeigeWetter(); }
   if (weg && Date.now() - weg > 60000) { grenze = new Date(weg).toISOString(); maleListe(); }
 });
@@ -170,7 +171,7 @@ async function runde() {
   const kopf = await holeKopf();
   let eintraege = await alleVon('eintraege'), fotos = await alleVon('fotos');
   const fehlend = () => { const da = new Set(fotos.map(f => f.id)); return eintraege.filter(r => r.stand !== 'weg').flatMap(r => r.d.fotos).filter(f => !da.has(f)); };
-  const offen = () => eintraege.some(r => r.stand !== 'ok') || fotos.some(f => f.stand === 'neu' || f.stand === 'weg');
+  const offen = () => Object.values(merk.lies('staende', {})).some(r => r.stand !== 'ok') || eintraege.some(r => r.stand !== 'ok') || fotos.some(f => f.stand === 'neu' || f.stand === 'weg');
   if (kopf && kopf === A.kopf && !offen() && !fehlend().length) return;
 
   const baum = kopf ? await gh(`/git/trees/${kopf}?recursive=1`) : {tree: []};
@@ -185,6 +186,7 @@ async function runde() {
       for (const r of await bitte(s('eintraege').getAll())) if (r.stand === 'ok') s('eintraege').put({...r, stand: 'offen', sha: null});
       for (const f of await bitte(s('fotos').getAll())) if (f.stand === 'ok' && !fernF.has(f.id)) s('fotos').put({...f, stand: 'neu', sha: null});
     });
+    for (const [id, r] of Object.entries(merk.lies('staende', {}))) if (r.stand === 'ok') setzStand(id, c => ({...c, stand: 'offen', sha: null}));
     eintraege = await alleVon('eintraege'); fotos = await alleVon('fotos');
   }
   let geschrieben = false, unklar = !!baum.truncated;
@@ -256,6 +258,9 @@ async function runde() {
   }
   merk.setz('eingerichtet', true);
   if (holen.length || hier.size !== fernE.size) await lade();
+
+  const st = await gleicheStaende(baum.tree, unklar);
+  geschrieben ||= st.geschrieben; unklar ||= st.unklar;
 
   /* 3. Fotos für unterwegs holen */
   eintraege = (await alleVon('eintraege')).sort((a, b) => b.d.datum.localeCompare(a.d.datum)); fotos = await alleVon('fotos');
@@ -576,7 +581,7 @@ const blaettere = n => { const [j, m] = SO.monat.split('-').map(Number); SO.mona
 /* ---------- Karte ----------
    Grenzen, Hochstände und Luftbilder liegen nur im privaten Bereich (karten/) und werden am Gerät abgelegt.
    Gerechnet wird in Metern ab einem Ursprung: x nach Osten, y nach Süden. s = Bildpunkte je Meter. */
-const K = {d: null, bilder: new Map(), wahl: merk.lies('karte', ''), x: 0, y: 0, s: 0, b: 0, h: 0, dpr: 1, plan: 0};
+const K = {d: null, bilder: new Map(), wahl: merk.lies('karte', ''), x: 0, y: 0, s: 0, b: 0, h: 0, dpr: 1, plan: 0, staende: merk.lies('staende', {})};
 const lager = () => caches.open('jagd-karten');
 async function holeKarten(baum) {
   const c = await lager(), hat = merk.lies('kartenstand', {}), fern = new Map();
@@ -592,7 +597,7 @@ async function holeKarten(baum) {
 async function ladeKarte() {
   const c = await lager(), stand = merk.lies('kartenstand', {}), d = await c.match('karten/revier.json').then(r => r?.json()).catch(() => null);
   K.d = d?.karten?.length ? d : null;
-  $('k-leer').hidden = !!K.d; $('k-fuss').hidden = $('k-zoom').hidden = !K.d;
+  $('k-leer').hidden = !!K.d; $('k-fuss').hidden = $('k-zoom').hidden = $('k-setzen').hidden = !K.d;
   if (!K.d) return;
   $('k-quelle').textContent = d.quelle || '';
   if (!d.karten.some(k => k.id === K.wahl)) K.wahl = d.karten[0].id;
@@ -661,18 +666,150 @@ function zeichne() {
   linie(K.d.grenze || [], '#ffe08a', 3);
   linie(gs.flatMap(g => g.ringe), '#ff6a1f', K.s > .4 ? 2 : 1.2, 'rgb(255 106 31/.1)');
   const belegt = [], frei = (a, b, w, h) => !belegt.some(([p, q, i, j]) => Math.abs(a - p) < (w + i) / 2 && Math.abs(b - q) < (h + j) / 2);
-  for (const h of K.d.staende || []) {
+  const ich = P.ort && inMeter(P.ort);
+  if (ich) { x.beginPath(); x.arc(X(ich[0]), Y(ich[1]), Math.max(8, P.ort.genau * K.s), 0, 7); x.fillStyle = 'rgb(26 115 232/.18)'; x.fill(); }
+  for (const {d: h} of Object.values(K.staende).filter(r => r.stand !== 'weg')) {
     const m = inMeter(h), a = X(m[0]), b = Y(m[1]);
     if (a < -80 || b < -40 || a > K.b + 80 || b > K.h + 40) continue;
     x.beginPath(); x.arc(a, b, 14, 0, 7); x.fillStyle = '#14392c'; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
     x.beginPath(); x.moveTo(a - 6, b - 5); x.lineTo(a + 6, b - 7); x.moveTo(a - 4, b - 5); x.lineTo(a - 4, b); x.lineTo(a + 4, b); x.lineTo(a + 4, b - 6); x.moveTo(a - 3, b); x.lineTo(a - 5, b + 8); x.moveTo(a + 3, b); x.lineTo(a + 5, b + 8); x.moveTo(a - 4, b + 4); x.lineTo(a + 4, b + 4); x.lineCap = 'round'; x.stroke();
     belegt.push([a, b, 30, 30]);
-    if (K.s > .25) { schrift(h.name || 'Hochstand', a, b + 25, 14); belegt.push([a, b + 25, x.measureText(h.name || 'Hochstand').width, 16]); }
+    if (K.s > .25) { schrift(h.name, a, b + 25, 14); belegt.push([a, b + 25, x.measureText(h.name).width, 16]); }
   }
   /* Grundstücksnummern nur dort, wo Platz ist – näher heran erscheinen alle */
   if (K.s > .8) for (const g of gs) { const a = X(g.mitte[0]), b = Y(g.mitte[1]); if (frei(a, b, 48, 16)) { schrift(g.nr, a, b, 13); belegt.push([a, b, 48, 16]); } }
+  if (ich) { x.beginPath(); x.arc(X(ich[0]), Y(ich[1]), 8, 0, 7); x.fillStyle = '#1a73e8'; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); }
   const m = [1000, 500, 200, 100, 50, 20, 10, 5].find(n => n * K.s <= 110) || 5;
   $('k-mass').style.width = m * K.s + 'px'; $('k-meter').textContent = m >= 1000 ? m / 1000 + ' km' : m + ' m';
+}
+
+/* ---------- Eigener Standort ----------
+   Läuft nur, solange die Karte offen ist. Der Standort bleibt am Gerät, gesendet wird nur ein gespeicherter Hochstand. */
+const P = {an: false, uhr: null, ort: null, zeigen: false, fehler: ''};
+function starteOrt() {
+  if (P.uhr !== null || !K.d) return;
+  if (!navigator.geolocation) { P.fehler = 'Dieses Gerät gibt keinen Standort her.'; maleOrt(); return; }
+  P.fehler = '';
+  P.uhr = navigator.geolocation.watchPosition(({coords: c}) => {
+    P.ort = {lat: c.latitude, lon: c.longitude, genau: Math.max(1, Math.round(c.accuracy))}; P.fehler = '';
+    if (P.zeigen) { P.zeigen = false; zeigeOrt(); }
+    maleOrt();
+  }, f => {
+    if (f.code === 1) { stoppeOrt(); P.an = false; P.fehler = 'Der Standort ist gesperrt. Erlaube ihn in den iPhone-Einstellungen unter „Datenschutz & Sicherheit“, „Ortungsdienste“, „Safari-Websites“ und öffne die App neu.'; }
+    else if (!P.ort) P.fehler = 'Noch kein Standort. Unter freiem Himmel geht es schneller.';
+    maleOrt();
+  }, {enableHighAccuracy: true, maximumAge: 5000, timeout: 30000});
+}
+function stoppeOrt() { if (P.uhr !== null) navigator.geolocation.clearWatch(P.uhr); P.uhr = P.ort = null; }
+/* Meter bis zum Kartenrand, 0 = auf der Karte */
+function abseits(ort) {
+  const [a, b] = inMeter(ort), [l, o, r, u] = groesste().rahmen;
+  return Math.hypot(Math.max(l - a, 0, a - r), Math.max(o - b, 0, b - u));
+}
+function zeigeOrt() {
+  if (!P.ort || abseits(P.ort)) return;
+  [K.x, K.y] = inMeter(P.ort); K.s = Math.max(K.s, 1.2); begrenze();
+}
+const ortText = () => {
+  if (P.fehler) return P.fehler;
+  if (!P.ort) return 'Standort wird gesucht …';
+  const w = abseits(P.ort);
+  return w ? `Du bist außerhalb der Karte, rund ${zahl(Math.max(.1, w / 1000), w < 10000 ? 1 : 0)} km entfernt.` : `Standort auf ${P.ort.genau} m genau`;
+};
+function maleOrt() {
+  $('k-ort').hidden = !P.an && !P.fehler; $('k-ort').textContent = ortText();
+  if ($('hochstand').open) maleStandInfo();
+  male();
+}
+function sucheOrt(zeigen) { P.an = true; P.zeigen = zeigen && !P.ort; if (zeigen) zeigeOrt(); starteOrt(); maleOrt(); }
+
+/* ---------- Hochstände ----------
+   Am Gerät: {id: {d: {name, lat, lon, genau, autor, erstellt, geaendert}, sha, stand: 'ok'|'offen'|'weg', nr, gesendet}}
+   Auf GitHub je Hochstand eine Datei staende/<id>.json, damit sich beide Handys nicht in die Quere kommen. */
+let hoch = null;       // Id im Hochstand-Fenster, '' = neuer
+function setzStand(id, neu) {
+  const s = merk.lies('staende', {}), n = neu(s[id]);
+  if (n) s[id] = n; else delete s[id];
+  merk.setz('staende', s); K.staende = s;
+  if (!$('karte').hidden) male();
+  return JSON.stringify(merk.lies('staende', {})[id]) === JSON.stringify(n || undefined);   // false: Speicher voll
+}
+const holeStand = sha => gh('/git/blobs/' + sha, {annahme: 'application/vnd.github.raw+json', als: 'text'}).then(t => { try { const d = JSON.parse(t); return typeof d.name === 'string' && isFinite(d.lat) && isFinite(d.lon) ? d : null; } catch { return null; } });
+async function gleicheStaende(baum, unklar) {
+  const fern = new Map(); let geschrieben = false;
+  for (const t of baum) { const m = /^staende\/([\w-]+)\.json$/.exec(t.path); if (m) fern.set(m[1], t.sha); }
+  for (const [id, r] of Object.entries(merk.lies('staende', {}))) {
+    if (r.stand === 'ok') continue;
+    const sha = frisch(r) ? r.sha : fern.get(id) || null, pfad = `staende/${id}.json`, was = `${r.d.name}, von ${name(r.d.geaendertVon || r.d.autor)}`;
+    if (sha && sha !== r.sha) {          // vom anderen geändert: die spätere Fassung gilt
+      const dort = await holeStand(sha);
+      if (dort && String(dort.geaendert) > String(r.stand === 'weg' ? r.wegAm : r.d.geaendert)) { setzStand(id, c => c.nr === r.nr ? {d: dort, sha, stand: 'ok', nr: c.nr} : c); continue; }
+    }
+    if (r.stand === 'weg') {
+      if (sha) { try { await schreibe(pfad, 'DELETE', {message: 'Hochstand gelöscht: ' + was, sha}); } catch (x) { if (x.status !== 404) throw x; } geschrieben = true; }
+      fern.delete(id); setzStand(id, c => c.nr === r.nr ? null : {...c, sha: null, gesendet: 0});
+    } else {
+      const {content} = await schreibe(pfad, 'PUT', {message: 'Hochstand: ' + was, content: await zu64(new Blob([JSON.stringify(r.d, null, 1)])), ...(sha && {sha})});
+      geschrieben = true; fern.set(id, content.sha);
+      setzStand(id, c => ({...c, sha: content.sha, gesendet: Date.now(), stand: c.nr === r.nr ? 'ok' : c.stand}));
+    }
+  }
+  const hier = merk.lies('staende', {});
+  for (const [id, sha] of fern) {
+    const c = hier[id];
+    if (c && (c.stand !== 'ok' || c.sha === sha)) continue;
+    if (c && frisch(c)) { unklar = true; continue; }
+    const d = await holeStand(sha);
+    if (d) setzStand(id, c => !c || c.stand === 'ok' ? {d, sha, stand: 'ok', nr: c?.nr || 0} : c);
+  }
+  for (const [id, c] of Object.entries(hier)) if (c.stand === 'ok' && !fern.has(id)) {
+    if (unklar || frisch(c)) unklar = true; else setzStand(id, c => c?.stand === 'ok' ? null : c);
+  }
+  return {geschrieben, unklar};
+}
+function oeffneStand(id) {
+  const r = K.staende[hoch = id];
+  $('h-titel').textContent = r ? 'Hochstand' : 'Hochstand speichern';
+  $('h-name').value = r?.d.name || ''; $('h-weg').hidden = !r;
+  const da = new Set(Object.values(K.staende).filter(x => x.stand !== 'weg').map(x => x.d.name));
+  $('h-orte').innerHTML = r ? '' : [...new Set(S.liste.map(e => e.ort).filter(o => o && o.length <= 40 && !da.has(o)))].slice(0, 6).map(o => `<button type="button" data-wert="${esc(o)}">${esc(o)}</button>`).join('');
+  maleStandInfo(); $('hochstand').showModal();
+}
+function maleStandInfo() {
+  const r = K.staende[hoch];
+  $('h-info').textContent = !r ? ortText() + (P.ort?.genau > 25 && !abseits(P.ort) ? '. Warte kurz, dann wird es genauer.' : '')
+    : `Gespeichert von ${name(r.d.autor)} am ${fmt(datumVon(new Date(r.d.erstellt)), {day: 'numeric', month: 'long', year: 'numeric'})}${r.d.genau ? `, auf ${r.d.genau} m genau` : ''}`;
+  $('h-sichern').disabled = !r && (!P.ort || abseits(P.ort) > 0);
+}
+function sichereStand() {
+  const wie = $('h-name').value.trim(), r = K.staende[hoch], jetzt = new Date().toISOString();
+  if (!wie) { $('h-info').textContent = 'Bitte gib einen Namen ein.'; $('h-name').focus(); return; }
+  if (!r && (!P.ort || abseits(P.ort))) { maleStandInfo(); return; }
+  const d = r ? {...r.d, name: wie, geaendert: jetzt, geaendertVon: S.slot} : {name: wie, lat: +P.ort.lat.toFixed(6), lon: +P.ort.lon.toFixed(6), genau: P.ort.genau, autor: S.slot, erstellt: jetzt, geaendert: jetzt};
+  if (!setzStand(hoch || neueId(), c => ({...(c || {sha: null}), d, stand: 'offen', nr: (c?.nr || 0) + 1}))) { $('h-info').textContent = 'Speichern hat nicht geklappt. Auf dem Gerät ist kein Platz mehr.'; return; }
+  $('hochstand').close();
+  toast(navigator.onLine ? 'Hochstand gespeichert' : 'Gespeichert, wird bei Netz gesendet');
+  abgleich();
+}
+function loescheStand() {
+  const id = hoch, alt = K.staende[id]; if (!alt) return;
+  A.halt = Date.now() + 8500;            // bis „Rückgängig“ weg ist, wird nichts an GitHub gesendet
+  setzStand(id, c => ({...c, stand: 'weg', wegAm: new Date().toISOString(), nr: (c.nr || 0) + 1}));
+  $('hochstand').close(); plane(8600);
+  toast('Hochstand gelöscht', () => {
+    setzStand(id, c => ({...(c || alt), stand: c ? alt.stand : 'offen', nr: (alt.nr || 0) + 2}));
+    A.halt = 0; toast('Hochstand ist wieder da'); abgleich();
+  });
+}
+/* Hochstand unter dem Finger */
+function standBei(px, py) {
+  if (!K.d) return null;
+  let bester = null, weite = 26;
+  for (const [id, r] of Object.entries(K.staende)) if (r.stand !== 'weg') {
+    const [a, b] = inMeter(r.d), w = Math.hypot((a - K.x) * K.s + K.b / 2 - px, (b - K.y) * K.s + K.h / 2 - py);
+    if (w < weite) { weite = w; bester = id; }
+  }
+  return bester;
 }
 
 /* ---------- Detail ---------- */
@@ -865,7 +1002,7 @@ function route() {
   $('titel').textContent = seiten[da];
   $('rolle').classList.toggle('voll', da === 'karte');
   if (da === 'wetter') { sonneHeute(); zeigeWetter(); }
-  if (da === 'karte') ladeKarte().catch(console.error);
+  if (da === 'karte') ladeKarte().then(() => { if (P.an && !$('karte').hidden) { starteOrt(); maleOrt(); } }).catch(console.error); else stoppeOrt();
   document.querySelectorAll('nav a').forEach(a => a.hash === '#' + da ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('rolle').scrollTop = 0;
 }
@@ -917,15 +1054,22 @@ $('csv').onclick = csv;
   b.addEventListener('pointerup', ev => {
     finger.delete(ev.pointerId);
     if (weit > 12) { letzter = 0; return; }
+    const st = standBei(...wo(ev)); if (st) { letzter = 0; oeffneStand(st); return; }
     if (ev.timeStamp - letzter < 350) { letzter = 0; zoome(2, ...wo(ev)); } else letzter = ev.timeStamp;
   });
   b.addEventListener('pointercancel', ev => finger.delete(ev.pointerId));
   b.addEventListener('wheel', ev => { ev.preventDefault(); zoome(Math.exp(-ev.deltaY * .002), ...wo(ev)); }, {passive: false});
   $('karte').addEventListener('gesturestart', ev => ev.preventDefault());
+  $('k-ich').onclick = () => sucheOrt(true);
+  $('k-setzen').onclick = () => { sucheOrt(true); oeffneStand(''); $('h-name').focus(); };
   $('k-zoom').onclick = ev => { const k = ev.target.closest('[data-zoom]'); if (k) zoome(+k.dataset.zoom); };
   $('k-wahl').onclick = ev => { if (ev.target.name === 'karte') zeigeKarte(ev.target.value); };
   new ResizeObserver(messe).observe(b);
 }
+$('h-zu').onclick = () => $('hochstand').close();
+$('h-sichern').onclick = sichereStand;
+$('h-weg').onclick = loescheStand;
+$('h-orte').onclick = ev => { const b = ev.target.closest('[data-wert]'); if (b) { $('h-name').value = b.dataset.wert; $('h-name').blur(); } };
 $('so-tag').onchange = ev => { if (ev.target.value) { SO.tag = ev.target.value; SO.monat = SO.tag.slice(0, 7); } maleSonne(); };
 $('so-tabelle').onclick = ev => { const z = ev.target.closest('[data-tag]'); if (z) { SO.tag = z.dataset.tag; maleSonne(); $('so-kopf').scrollIntoView({block: 'start'}); } };
 $('so-zurueck').onclick = () => blaettere(-1);
