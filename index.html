@@ -198,16 +198,32 @@ main.voll{overflow:hidden}
 #k-fuss{position:absolute;left:var(--links);bottom:12px;max-width:calc(100% - 120px);color:#fff;font-size:12px;line-height:1.3;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
 #k-setzen{position:absolute;left:var(--links);bottom:80px;max-width:calc(100% - 100px);min-height:48px;padding:0 18px 0 14px;border-radius:999px;display:flex;align-items:center;gap:8px;font-weight:700;background:var(--bg);box-shadow:0 1px 5px rgb(0 0 0/.35)}
 @media(max-width:350px){#k-setzen{padding:0 16px}#k-setzen svg{display:none}}
-#k-ort{position:absolute;top:calc(66px + var(--oben));left:var(--links);max-width:calc(100% - var(--links) - var(--rechts));margin:0;padding:8px 14px;border-radius:14px;background:var(--bg);font-size:15px;font-weight:600;line-height:1.35;box-shadow:0 1px 5px rgb(0 0 0/.35)}
+#k-tafel{position:absolute;top:calc(66px + var(--oben));left:var(--links);right:var(--rechts);display:grid;gap:8px;justify-items:start;pointer-events:none}
+#k-wind{pointer-events:auto;max-width:100%;padding:8px 10px 8px 14px;border-radius:14px;background:var(--bg);box-shadow:0 1px 5px rgb(0 0 0/.35);display:grid;grid-template-columns:auto auto;gap:2px 14px;align-items:center;line-height:1.3}
+#k-wind b{display:block;font-size:16px}
+#k-wind small{display:block;font-size:14px;color:var(--leise)}
+#k-wind select{width:auto;min-height:44px;padding:6px 32px 6px 12px;background-color:var(--flaeche);background-position:right 16px center,right 9px center;border:0;font-weight:600}
+#k-passt{grid-column:1/-1;margin:0;font-size:15px;font-weight:600}
+#k-ort{margin:0;padding:8px 14px;border-radius:14px;background:var(--bg);font-size:15px;font-weight:600;line-height:1.35;box-shadow:0 1px 5px rgb(0 0 0/.35)}
+@media(max-height:480px){#k-tafel{grid-template-columns:auto minmax(0,1fr);align-items:start;right:calc(var(--rechts) + 64px)}#k-setzen{left:auto;right:calc(var(--rechts) + 64px);bottom:16px}#k-fuss{max-width:190px}}
 #k-mass{border:solid #fff;border-width:0 2px 2px;height:8px;margin-bottom:4px;box-shadow:0 1px 2px rgb(0 0 0/.6)}
 #k-meter{font-size:14px;font-weight:700}
 #karte .leer{padding:calc(90px + var(--oben)) var(--rechts) 0 var(--links)}
 
 /* Hochstand: kleines Fenster oben, damit die Tastatur nichts verdeckt */
-#hochstand{height:fit-content;width:calc(100% - 20px);max-width:520px;margin:calc(var(--oben) + 10px) auto auto;border-radius:18px}
+#hochstand{height:fit-content;max-height:calc(var(--sicht,100dvh) - var(--oben) - 20px);width:calc(100% - 20px);max-width:520px;margin:calc(var(--oben) + 10px) auto auto;border-radius:18px}
 #hochstand>.inhalt{padding-bottom:18px}
 #h-info{margin:12px 0 0;font-weight:600;line-height:1.4}
 #h-orte{margin-top:10px}
+#h-wind{border:0;margin:18px 0 0;padding:0;min-width:0}
+#h-wind legend{padding:0;font-weight:600}
+#h-wind p{margin:2px 0 0;font-size:15px;line-height:1.4;color:var(--leise)}
+#h-rose{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:300px;margin-top:10px}
+#h-rose span{width:100%;justify-content:center;border-radius:12px;padding:0}
+#h-rose label{width:100%}
+#h-rose input{min-height:0}
+#h-pfeil{display:grid;place-items:center;font-size:24px}
+#h-wind #h-passt{margin-top:10px;color:var(--ink);font-weight:600;min-height:1.4em}
 
 /* Fenster */
 dialog{border:0;padding:0;margin:auto 0 0;background:var(--bg);color:var(--ink);width:100%;height:calc(100% - var(--oben) - 10px);max-width:none;max-height:none;overflow:hidden;border-radius:18px 18px 0 0;transition:transform .2s ease-out}
@@ -376,7 +392,10 @@ dd{font-weight:600;overflow-wrap:anywhere}
       <div class="leer" id="k-leer"><h2>Karte noch nicht geladen</h2><p>Sie kommt von selbst, sobald du Netz hast. Danach funktioniert sie auch ohne Netz.</p></div>
       <div class="chips" id="k-wahl" role="radiogroup" aria-label="Ausschnitt"></div>
       <div id="k-fuss" hidden><span id="k-meter"></span><div id="k-mass"></div><span id="k-quelle"></span></div>
-      <p id="k-ort" role="status" hidden></p>
+      <div id="k-tafel">
+        <div id="k-wind" hidden><div role="status"><b id="k-richtung"></b><small id="k-woher"></small></div><select id="k-zeit" aria-label="Wind zu welcher Zeit"></select><p id="k-passt" role="status" hidden></p></div>
+        <p id="k-ort" role="status" hidden></p>
+      </div>
       <button type="button" id="k-setzen" hidden><svg class="i"><use href="#i-plus"/></svg>Hochstand hier speichern</button>
       <div id="k-zoom" hidden><button type="button" id="k-ich" aria-label="Meinen Standort zeigen"><svg class="i"><use href="#i-ort"/></svg></button><button type="button" data-zoom="1.6" aria-label="Vergrößern"><svg class="i"><use href="#i-plus"/></svg></button><button type="button" data-zoom=".625" aria-label="Verkleinern"><svg class="i"><use href="#i-minus"/></svg></button></div>
     </section>
@@ -502,6 +521,10 @@ dd{font-weight:600;overflow-wrap:anywhere}
     <label class="feld">Name<input type="text" id="h-name" maxlength="40" autocomplete="off" autocorrect="off" autocapitalize="sentences" enterkeyhint="done" placeholder="z. B. Hochsitz am Bach"></label>
     <div class="schnell" id="h-orte" aria-label="Namen aus dem Tagebuch"></div>
     <p id="h-info" role="status"></p>
+    <fieldset id="h-wind"><legend>Guter Wind aus</legend><p>Tippe alle Richtungen an, aus denen der Wind kommen darf.</p>
+      <div class="chips" id="h-rose"><label><input type="checkbox" value="7" aria-label="Nordwest"><span>NW</span></label><label><input type="checkbox" value="0" aria-label="Nord"><span>N</span></label><label><input type="checkbox" value="1" aria-label="Nordost"><span>NO</span></label><label><input type="checkbox" value="6" aria-label="West"><span>W</span></label><div id="h-pfeil" aria-hidden="true"></div><label><input type="checkbox" value="2" aria-label="Ost"><span>O</span></label><label><input type="checkbox" value="5" aria-label="Südwest"><span>SW</span></label><label><input type="checkbox" value="4" aria-label="Süd"><span>S</span></label><label><input type="checkbox" value="3" aria-label="Südost"><span>SO</span></label></div>
+      <p id="h-passt" role="status"></p>
+    </fieldset>
   </div>
   <footer><button type="button" class="knopf rot" id="h-weg">Löschen</button><button type="button" class="knopf haupt" id="h-sichern">Speichern</button></footer>
 </dialog>

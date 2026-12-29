@@ -65,7 +65,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { weg = Date.now(); gesehen(); stoppeOrt(); return; }
   if (P.an && !$('karte').hidden) { starteOrt(); maleOrt(); }
   if (SZ.heute !== heute()) maleSchuss();
-  if (!$('wetter').hidden) { if (SO.heute !== heute()) sonneHeute(); zeigeWetter(); }
+  if (!$('wetter').hidden && SO.heute !== heute()) sonneHeute();
+  if (!($('wetter').hidden && $('karte').hidden)) zeigeWetter();
   if (weg && Date.now() - weg > 60000) { grenze = new Date(weg).toISOString(); maleListe(); }
 });
 
@@ -617,6 +618,7 @@ const zahl = (n, k = 0) => n.toLocaleString('de-AT', {minimumFractionDigits: k, 
 /* Pfeil zeigt, wohin der Wind weht */
 const pfeil = grad => `<svg class="i pfeil" style="transform:rotate(${Math.round(grad + 180)}deg)" aria-hidden="true"><use href="#i-pfeil"/></svg>`;
 function maleWetter() {
+  if (!$('karte').hidden) maleWind();
   const {station: s, bald: b, stunden: v} = merk.lies('wetter', {}), jetzt = Date.now();
   let i = s ? s.TL.findLastIndex(x => x != null) : -1;
   $('w-zahlen').hidden = i < 0;
@@ -653,8 +655,48 @@ function maleWetter() {
     return `<div><span class="tag">${neu ? name : '&nbsp;'}</span><span>${uhrzeit.format(t)}</span><svg class="i"><use href="#i-${bild}"/></svg><b>${zahl(v['2t_p50'][n]).replace('-', '−').replace(/^−0$/, '0')}°</b><span class="nass">${mm >= .05 ? zahl(mm, 1) + ' mm' : viel >= .2 ? 'bis ' + zahl(viel, 1) : ''}</span><span>${pfeil(grad)} ${zahl(Math.hypot(u, w) * 3.6)}</span></div>`;
   }).join('');
 }
+
+/* ---------- Wind für die Hochstände ----------
+   Je Hochstand steht in wind, aus welchen Richtungen der Wind kommen darf: 0 = Nord, im Uhrzeigersinn bis 7 = Nordwest.
+   „Jetzt“ ist die Messung in Horn, solange sie frisch ist, sonst gilt die Vorhersage fürs Revier. */
+const KW = {zeit: 0, wind: null, html: ''};
+const sektor = grad => Math.round((grad % 360 + 360) % 360 / 45) % 8;
+const guteWinde = d => Array.isArray(d.wind) ? d.wind.filter(n => Number.isInteger(n) && n >= 0 && n < 8) : [];
+function windUm() {
+  const {station: s, stunden: v} = merk.lies('wetter', {}), jetzt = Date.now();
+  if (KW.zeit < jetzt - 1800000) KW.zeit = 0;
+  const i = s && !KW.zeit ? s.FFAM.findLastIndex(x => x != null) : -1;
+  if (i >= 0 && jetzt - s.t[i] < 3600000) return {grad: s.DD[i], kmh: s.FFAM[i] * 3.6, woher: `Gemessen in Horn um ${uhrzeit.format(s.t[i])}`};
+  const n = (v?.t || []).findIndex(t => Math.abs(t - (KW.zeit || jetzt)) <= 1800000), a = v?.['10u_p50'][n], b = v?.['10v_p50'][n];
+  return a == null || b == null ? null : {grad: Math.atan2(-a, -b) * 180 / Math.PI, kmh: Math.hypot(a, b) * 3.6, woher: 'Vorhersage fürs Revier'};
+}
+/* 'gut', 'schlecht', 'schwach' (unter 3 km/h dreht der Wind leicht) oder null = nichts hinterlegt oder keine Werte */
+const passtWind = (gut, w) => !gut.length || !w ? null : w.grad == null || w.kmh < 3 ? 'schwach' : gut.includes(sektor(w.grad)) ? 'gut' : 'schlecht';
+const zeitName = t => { if (!t) return 'Jetzt'; const d = datumVon(new Date(t)); return `${d === heute() ? 'Heute' : d === plusTage(heute(), 1) ? 'Morgen' : tagName.format(t)} ${uhrzeit.format(t)}`; };
+function maleWind() {
+  $('k-wind').hidden = !K.d; if (!K.d) return;
+  const w = KW.wind = windUm(), stunden = (merk.lies('wetter', {}).stunden?.t || []).filter(t => t > Date.now());
+  const html = [0, ...stunden].map(t => `<option value="${t}">${zeitName(t)}</option>`).join('');
+  if (html !== KW.html) $('k-zeit').innerHTML = KW.html = html;
+  $('k-zeit').value = KW.zeit; $('k-zeit').hidden = !stunden.length;
+  $('k-richtung').innerHTML = !w ? 'Kein aktueller Wind' : w.grad == null || w.kmh < 1 ? 'Windstill' : `${pfeil(w.grad)} Aus ${WIND[sektor(w.grad) + 1]}, ${zahl(w.kmh)} km/h`;
+  $('k-woher').textContent = w ? w.woher : W.fehler ? 'Dafür braucht es Netz' : 'Wird geladen …';
+  const alle = Object.values(K.staende).filter(r => r.stand !== 'weg').map(r => r.d), mit = alle.filter(d => guteWinde(d).length), gut = mit.filter(d => passtWind(guteWinde(d), w) === 'gut').map(d => d.name).sort((a, b) => a.localeCompare(b, 'de', {numeric: true}));
+  $('k-passt').hidden = !alle.length || !w;
+  $('k-passt').textContent = !mit.length ? 'Tippe einen Hochstand an und trag den guten Wind ein.' : w && passtWind([0], w) === 'schwach' ? 'Zu schwach für eine sichere Richtung.'
+    : !gut.length ? 'Kein Hochstand passt.' : 'Passt: ' + (gut.length > 4 ? gut.slice(0, 3).join(', ') + ` und ${gut.length - 3} weitere` : gut.length > 1 ? gut.slice(0, -1).join(', ') + ' und ' + gut.at(-1) : gut[0]);
+  if ($('hochstand').open) maleRose();
+  male();
+}
+const gewaehlteWinde = () => [...$('h-rose').querySelectorAll('input:checked')].map(i => +i.value).sort();
+function maleRose() {
+  const w = KW.wind, still = !w || w.grad == null || w.kmh < 1, p = passtWind(gewaehlteWinde(), w), wann = zeitName(KW.zeit);
+  $('h-pfeil').innerHTML = still ? '' : pfeil(w.grad);
+  $('h-passt').textContent = !w ? '' : still ? `${wann}: windstill` : `${wann}: Wind aus ${WIND[sektor(w.grad) + 1]}${{gut: ', passt', schlecht: ', passt nicht', schwach: ', zu schwach für eine sichere Richtung'}[p] || ''}`;
+}
+
 function zeigeWetter() { maleWetter(); holeWetter().catch(f => { W.laeuft = false; console.error(f); }); }
-setInterval(() => { if (!document.hidden && !$('wetter').hidden) zeigeWetter(); }, 300000);
+setInterval(() => { if (!document.hidden && !($('wetter').hidden && $('karte').hidden)) zeigeWetter(); }, 300000);
 
 const SO = {tag: '', monat: '', heute: ''};
 function sonneHeute() { SO.tag = SO.heute = heute(); SO.monat = SO.tag.slice(0, 7); maleSonne(); }
@@ -695,6 +737,7 @@ async function ladeKarte() {
   const c = await lager(), stand = merk.lies('kartenstand', {}), d = await c.match('karten/revier.json').then(r => r?.json()).catch(() => null);
   K.d = d?.karten?.length ? d : null;
   $('k-leer').hidden = !!K.d; $('k-fuss').hidden = $('k-zoom').hidden = $('k-setzen').hidden = !K.d;
+  maleWind();
   if (!K.d) return;
   $('k-quelle').textContent = d.quelle || '';
   if (!d.karten.some(k => k.id === K.wahl)) K.wahl = d.karten[0].id;
@@ -771,6 +814,11 @@ function zeichne() {
     x.beginPath(); x.arc(a, b, 14, 0, 7); x.fillStyle = '#14392c'; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
     x.beginPath(); x.moveTo(a - 6, b - 5); x.lineTo(a + 6, b - 7); x.moveTo(a - 4, b - 5); x.lineTo(a - 4, b); x.lineTo(a + 4, b); x.lineTo(a + 4, b - 6); x.moveTo(a - 3, b); x.lineTo(a - 5, b + 8); x.moveTo(a + 3, b); x.lineTo(a + 5, b + 8); x.moveTo(a - 4, b + 4); x.lineTo(a + 4, b + 4); x.lineCap = 'round'; x.stroke();
     belegt.push([a, b, 30, 30]);
+    const p = passtWind(guteWinde(h), KW.wind);
+    if (p === 'gut' || p === 'schlecht') {
+      x.beginPath(); x.arc(a + 13, b - 12, 9, 0, 7); x.fillStyle = p === 'gut' ? '#1d8a4e' : '#c2371b'; x.fill(); x.stroke();
+      x.beginPath(); if (p === 'gut') { x.moveTo(a + 9, b - 12); x.lineTo(a + 12, b - 9); x.lineTo(a + 17, b - 15); } else { x.moveTo(a + 10, b - 15); x.lineTo(a + 16, b - 9); x.moveTo(a + 16, b - 15); x.lineTo(a + 10, b - 9); } x.stroke();
+    }
     if (K.s > .25) { schrift(h.name, a, b + 25, 14); belegt.push([a, b + 25, x.measureText(h.name).width, 16]); }
   }
   /* Grundstücksnummern nur dort, wo Platz ist – näher heran erscheinen alle */
@@ -828,7 +876,7 @@ function setzStand(id, neu) {
   const s = merk.lies('staende', {}), n = neu(s[id]);
   if (n) s[id] = n; else delete s[id];
   merk.setz('staende', s); K.staende = s;
-  if (!$('karte').hidden) male();
+  if (!$('karte').hidden) maleWind();
   return JSON.stringify(merk.lies('staende', {})[id]) === JSON.stringify(n || undefined);   // false: Speicher voll
 }
 const holeStand = sha => gh('/git/blobs/' + sha, {annahme: 'application/vnd.github.raw+json', als: 'text'}).then(t => { try { const d = JSON.parse(t); return typeof d.name === 'string' && isFinite(d.lat) && isFinite(d.lon) ? d : null; } catch { return null; } });
@@ -870,7 +918,8 @@ function oeffneStand(id) {
   $('h-name').value = r?.d.name || ''; $('h-weg').hidden = !r;
   const da = new Set(Object.values(K.staende).filter(x => x.stand !== 'weg').map(x => x.d.name));
   $('h-orte').innerHTML = r ? '' : [...new Set(S.liste.map(e => e.ort).filter(o => o && o.length <= 40 && !da.has(o)))].slice(0, 6).map(o => `<button type="button" data-wert="${esc(o)}">${esc(o)}</button>`).join('');
-  maleStandInfo(); $('hochstand').showModal();
+  const gut = guteWinde(r?.d || {}); $('h-rose').querySelectorAll('input').forEach(i => { i.checked = gut.includes(+i.value); });
+  maleStandInfo(); maleRose(); $('hochstand').showModal(); $('hochstand').querySelector('.inhalt').scrollTop = 0;
 }
 function maleStandInfo() {
   const r = K.staende[hoch];
@@ -882,7 +931,7 @@ function sichereStand() {
   const wie = $('h-name').value.trim(), r = K.staende[hoch], jetzt = new Date().toISOString();
   if (!wie) { $('h-info').textContent = 'Bitte gib einen Namen ein.'; $('h-name').focus(); return; }
   if (!r && (!P.ort || abseits(P.ort))) { maleStandInfo(); return; }
-  const d = r ? {...r.d, name: wie, geaendert: jetzt, geaendertVon: S.slot} : {name: wie, lat: +P.ort.lat.toFixed(6), lon: +P.ort.lon.toFixed(6), genau: P.ort.genau, autor: S.slot, erstellt: jetzt, geaendert: jetzt};
+  const wind = gewaehlteWinde(), d = r ? {...r.d, name: wie, wind, geaendert: jetzt, geaendertVon: S.slot} : {name: wie, lat: +P.ort.lat.toFixed(6), lon: +P.ort.lon.toFixed(6), genau: P.ort.genau, wind, autor: S.slot, erstellt: jetzt, geaendert: jetzt};
   if (!setzStand(hoch || neueId(), c => ({...(c || {sha: null}), d, stand: 'offen', nr: (c?.nr || 0) + 1}))) { $('h-info').textContent = 'Speichern hat nicht geklappt. Auf dem Gerät ist kein Platz mehr.'; return; }
   $('hochstand').close();
   toast(navigator.onLine ? 'Hochstand gespeichert' : 'Gespeichert, wird bei Netz gesendet');
@@ -1101,6 +1150,7 @@ function route() {
   if (da === 'wetter') { sonneHeute(); zeigeWetter(); }
   if (da === 'schuss' || da === 'tagebuch') { SZ.heute = ''; maleSchuss(); }
   if (da === 'karte') ladeKarte().then(() => { if (P.an && !$('karte').hidden) { starteOrt(); maleOrt(); } }).catch(console.error); else stoppeOrt();
+  if (da === 'karte') zeigeWetter();
   document.querySelectorAll('nav a').forEach(a => a.hash === '#' + (da === 'schuss' ? 'tagebuch' : da) ? a.setAttribute('aria-current', da === 'schuss' ? 'true' : 'page') : a.removeAttribute('aria-current'));
   $('rolle').scrollTop = 0;
 }
@@ -1167,6 +1217,10 @@ $('csv').onclick = csv;
 $('h-zu').onclick = () => $('hochstand').close();
 $('h-sichern').onclick = sichereStand;
 $('h-weg').onclick = loescheStand;
+$('h-rose').onchange = maleRose;
+$('k-zeit').onchange = ev => { KW.zeit = +ev.target.value; maleWind(); };
+/* Bei offener Tastatur bleibt „Speichern“ sichtbar */
+window.visualViewport?.addEventListener('resize', () => $('hochstand').style.setProperty('--sicht', visualViewport.height * visualViewport.scale + 'px'));
 $('h-orte').onclick = ev => { const b = ev.target.closest('[data-wert]'); if (b) { $('h-name').value = b.dataset.wert; $('h-name').blur(); } };
 $('sz-tag').onchange = ev => { SZ.tag = ev.target.value || heute(); maleSchuss(); };
 $('so-tag').onchange = ev => { if (ev.target.value) { SO.tag = ev.target.value; SO.monat = SO.tag.slice(0, 7); } maleSonne(); };
