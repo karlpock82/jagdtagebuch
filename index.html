@@ -64,11 +64,12 @@ main{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touc
 @media(min-width:720px),(max-height:480px){.hero div{position:absolute;inset:auto 0 0;padding:0 var(--rechts) 10px var(--links);align-items:flex-end;color:#f2f8f3}.hero h1{font-size:36px}}
 @media(max-height:480px){.hero{height:calc(88px + var(--oben))}.hero h1{font-size:30px}#start h1{font-size:30px}#start p{margin-top:2px}#p-wer{grid-template-columns:1fr 1fr}#p-wer p{grid-column:1/-1}#start>div{padding-top:calc(16px + var(--oben))}}
 section{max-width:1240px;margin:0 auto;padding:18px var(--rechts) 32px var(--links)}
-nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:var(--tanne);color:var(--auf-tanne);padding:8px var(--rechts) max(8px,calc(var(--unten) - 6px)) var(--links)}
+nav{display:grid;grid-template-columns:repeat(3,1fr) auto;align-items:center;background:var(--tanne);color:var(--auf-tanne);padding:8px var(--rechts) max(8px,calc(var(--unten) - 6px)) var(--links)}
 nav a{display:grid;justify-items:center;gap:2px;color:inherit;text-decoration:none;font-size:13px;font-weight:600;padding:6px;border-radius:12px;opacity:.72}
 nav a[aria-current]{opacity:1}
 nav a[aria-current] span{box-shadow:0 2px 0 var(--signal)}
-nav button{display:flex;align-items:center;gap:8px;background:var(--signal);color:var(--auf-signal);font-weight:700;border-radius:999px;min-height:52px;padding:0 22px 0 18px}
+nav button{display:flex;align-items:center;gap:8px;background:var(--signal);color:var(--auf-signal);font-weight:700;border-radius:999px;min-height:52px;margin-left:8px;padding:0 20px 0 16px}
+@media(max-width:350px){nav button{padding:0 14px}nav button span{display:none}}
 
 /* Bedienelemente */
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -125,6 +126,21 @@ td:last-child{font-weight:700}
 tfoot td{font-weight:700;border-bottom:0}
 #strecke h2{font-size:26px;margin:28px 0 8px}
 .reihe{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+
+/* Sonne */
+#so-name{font:700 22px/1.2 "Zilla Slab",Rockwell,serif;margin-top:18px}
+#sonne .zahlen{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0 0}
+.monat{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:28px 0 4px}
+.monat h2{font-size:26px}
+.monat button{width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:var(--flaeche)}
+#so-tabelle td{padding:11px 6px;font-weight:600}
+#so-tabelle td:first-child{font-weight:400}
+#so-tabelle small{display:block;font-size:14px;color:var(--leise)}
+#so-tabelle tr.gewaehlt{background:var(--tanne);color:var(--auf-tanne)}#so-tabelle tr.gewaehlt td{font-weight:700}
+#so-tabelle tr.gewaehlt small{color:inherit}
+#so-tabelle th:first-child,#so-tabelle td:first-child{padding-left:10px}
+#so-tabelle th:last-child,#so-tabelle td:last-child{padding-right:10px}
+.klein{font-size:15px;color:var(--leise);margin-top:16px;max-width:60ch}
 
 /* Fenster */
 dialog{border:0;padding:0;margin:auto 0 0;background:var(--bg);color:var(--ink);width:100%;height:calc(100% - var(--oben) - 10px);max-width:none;max-height:none;overflow:hidden;border-radius:18px 18px 0 0;transition:transform .2s ease-out}
@@ -228,6 +244,9 @@ dd{font-weight:600;overflow-wrap:anywhere}
   <symbol id="i-zu" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-buch" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/></symbol>
   <symbol id="i-liste" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+  <symbol id="i-sonne" viewBox="0 0 24 24"><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></symbol>
+  <symbol id="i-links" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-rechts" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
   <symbol id="i-bild" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z"/></symbol>
 </svg>
 
@@ -276,6 +295,18 @@ dd{font-weight:600;overflow-wrap:anywhere}
       <div id="liste"></div>
     </section>
 
+    <section id="sonne" hidden>
+      <label class="feld">Tag<input type="date" id="so-tag"></label>
+      <p id="so-name" role="status"></p>
+      <div class="zahlen">
+        <div><b id="so-auf"></b><span>Aufgang</span></div>
+        <div><b id="so-unter"></b><span>Untergang</span></div>
+      </div>
+      <div class="monat"><button type="button" id="so-zurueck" aria-label="Voriger Monat"><svg class="i"><use href="#i-links"/></svg></button><h2 id="so-monat"></h2><button type="button" id="so-vor" aria-label="Nächster Monat"><svg class="i"><use href="#i-rechts"/></svg></button></div>
+      <div id="so-tabelle"></div>
+      <p class="klein">Zeiten für 3580 Horn bei freiem Horizont. Hinter Hügeln und Wald erscheint die Sonne später und verschwindet früher.</p>
+    </section>
+
     <section id="strecke" hidden>
       <div class="jahr">
         <label class="feld">Jagdjahr<select id="jahr"></select></label>
@@ -297,8 +328,9 @@ dd{font-weight:600;overflow-wrap:anywhere}
   </main>
   <nav aria-label="Hauptmenü">
     <a href="#tagebuch"><svg class="i"><use href="#i-buch"/></svg><span>Tagebuch</span></a>
-    <button type="button" id="neu"><svg class="i"><use href="#i-plus"/></svg>Eintrag</button>
+    <a href="#sonne"><svg class="i"><use href="#i-sonne"/></svg><span>Sonne</span></a>
     <a href="#strecke"><svg class="i"><use href="#i-liste"/></svg><span>Strecke</span></a>
+    <button type="button" id="neu" aria-label="Neuer Eintrag"><svg class="i"><use href="#i-plus"/></svg><span>Eintrag</span></button>
   </nav>
 </div>
 

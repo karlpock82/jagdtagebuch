@@ -31,7 +31,8 @@ let sichert = false;
 
 /* ---------- Datum ---------- */
 const zwei = n => String(n).padStart(2, '0');
-const heute = () => { const d = new Date(); return `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`; };
+const datumVon = d => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
+const heute = () => datumVon(new Date());
 const tag = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y || 2000, (m || 1) - 1, d || 1); };
 const fmt = (s, o) => tag(s).toLocaleDateString('de-AT', o);
 const stunden = e => {
@@ -59,8 +60,9 @@ let grenze = merk.lies('gesehen', null) || new Date().toISOString(), weg = 0;
 const gesehen = () => merk.setz('gesehen', new Date().toISOString());
 const istNeu = e => !!S.slot && e.jaeger !== S.slot && e.ankunft > grenze;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { weg = Date.now(); gesehen(); }
-  else if (weg && Date.now() - weg > 60000) { grenze = new Date(weg).toISOString(); maleListe(); }
+  if (document.hidden) { weg = Date.now(); gesehen(); return; }
+  if (!$('sonne').hidden && SO.heute !== heute()) sonneHeute();
+  if (weg && Date.now() - weg > 60000) { grenze = new Date(weg).toISOString(); maleListe(); }
 });
 
 /* ---------- Speicher am Gerät (IndexedDB) ----------
@@ -394,6 +396,48 @@ async function csv() {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
+/* ---------- Sonne ----------
+   Rechnet am Gerät, braucht kein Netz. Formeln nach NOAA: Oberrand der Sonne am freien Horizont (−0,833°). */
+const HORN = {breite: 48.665, laenge: 15.656};
+const uhrzeit = new Intl.DateTimeFormat('de-AT', {timeZone: 'Europe/Vienna', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+function sonne(datum) {
+  const g = Math.PI / 180, [j, m, t] = datum.split('-').map(Number), mittag = Date.UTC(j, m - 1, t, 12) - HORN.laenge * 240000;
+  const lage = ms => {
+    const T = (ms - Date.UTC(2000, 0, 1, 12)) / 3155760000000;
+    const L = (280.46646 + T * (36000.76983 + T * 0.0003032)) * g, M = (357.52911 + T * (35999.05029 - T * 0.0001537)) * g, e = 0.016708634 - T * 0.000042037;
+    const mitte = ((1.914602 - T * 0.004817) * Math.sin(M) + (0.019993 - T * 0.000101) * Math.sin(2 * M) + 0.000289 * Math.sin(3 * M)) * g, knoten = (125.04 - 1934.136 * T) * g;
+    const lang = L + mitte - (0.00569 + 0.00478 * Math.sin(knoten)) * g, schief = (23.439291 - 0.0130042 * T + 0.00256 * Math.cos(knoten)) * g, y = Math.tan(schief / 2) ** 2;
+    const gleichung = 4 / g * (y * Math.sin(2 * L) - 2 * e * Math.sin(M) + 4 * e * y * Math.sin(M) * Math.cos(2 * L) - y * y / 2 * Math.sin(4 * L) - 1.25 * e * e * Math.sin(2 * M));
+    return {hoehe: Math.asin(Math.sin(schief) * Math.sin(lang)), gleichung};
+  };
+  return [-1, 1].map(seite => {
+    let ms = mittag;
+    for (let i = 0; i < 4; i++) {
+      const {hoehe, gleichung} = lage(ms), b = HORN.breite * g;
+      const bogen = Math.acos((Math.sin(-0.833 * g) - Math.sin(b) * Math.sin(hoehe)) / (Math.cos(b) * Math.cos(hoehe))) / g;
+      ms = mittag + (seite * bogen * 4 - gleichung) * 60000;
+    }
+    return uhrzeit.format(Math.round(ms / 60000) * 60000);
+  });
+}
+const SO = {tag: '', monat: '', heute: ''};
+/* Beim Öffnen: heute, vor dem Jahreswechsel der 1. Jänner 2027 */
+function sonneHeute() { const h = SO.heute = heute(); SO.tag = h < '2027-01-01' ? '2027-01-01' : h; SO.monat = SO.tag.slice(0, 7); maleSonne(); }
+function maleSonne() {
+  const [auf, unter] = sonne(SO.tag), [j, m] = SO.monat.split('-').map(Number);
+  $('so-tag').value = SO.tag;
+  $('so-name').textContent = (SO.tag === heute() ? 'Heute, ' : '') + fmt(SO.tag, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+  $('so-auf').textContent = auf; $('so-unter').textContent = unter;
+  $('so-monat').textContent = fmt(SO.monat + '-01', {month: 'long', year: 'numeric'});
+  /* Letzter Sonntag im März und Oktober: Uhren werden umgestellt */
+  const umstellung = d => d.getDay() === 0 && d.getDate() > 24 ? {2: 'Sommerzeit beginnt', 9: 'Sommerzeit endet'}[d.getMonth()] : '';
+  $('so-tabelle').innerHTML = `<table><thead><tr><th>Tag</th><th>Aufgang</th><th>Untergang</th></tr></thead><tbody>${Array.from({length: new Date(j, m, 0).getDate()}, (_, i) => {
+    const d = new Date(j, m - 1, i + 1), s = datumVon(d), [a, u] = sonne(s), hinweis = umstellung(d);
+    return `<tr${s === SO.tag ? ' class="gewaehlt"' : ''}><td>${fmt(s, {weekday: 'short'})}, ${i + 1}.${hinweis ? `<small>${hinweis}</small>` : ''}</td><td>${a}</td><td>${u}</td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+const blaettere = n => { const [j, m] = SO.monat.split('-').map(Number); SO.monat = datumVon(new Date(j, m - 1 + n, 1)).slice(0, 7); maleSonne(); };
+
 /* ---------- Detail ---------- */
 function zeigeDetail(id) {
   const e = S.liste.find(x => x.id === id); if (!e) return;
@@ -568,10 +612,11 @@ async function verbinde(ev) {
 
 /* ---------- Ansicht ---------- */
 function route() {
-  const strecke = location.hash === '#strecke';
-  $('strecke').hidden = !strecke; $('tagebuch').hidden = strecke;
-  $('titel').textContent = strecke ? 'Strecke' : 'Jagdtagebuch';
-  document.querySelectorAll('nav a').forEach(a => a.hash === (strecke ? '#strecke' : '#tagebuch') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  const seiten = {tagebuch: 'Jagdtagebuch', sonne: 'Sonne', strecke: 'Strecke'}, da = Object.hasOwn(seiten, location.hash.slice(1)) ? location.hash.slice(1) : 'tagebuch';
+  for (const n in seiten) $(n).hidden = n !== da;
+  $('titel').textContent = seiten[da];
+  if (da === 'sonne') sonneHeute();
+  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + da ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('rolle').scrollTop = 0;
 }
 
@@ -605,6 +650,9 @@ $('entwuerfe').addEventListener('click', ev => {
 $('jahr').onchange = ev => { S.jahr = +ev.target.value; maleStrecke(); };
 $('beginn').onchange = ev => { S.beginn = +ev.target.value; merk.setz('beginn', S.beginn); S.jahr = null; maleStrecke(); };
 $('csv').onclick = csv;
+$('so-tag').onchange = ev => { if (ev.target.value) { SO.tag = ev.target.value; SO.monat = SO.tag.slice(0, 7); } maleSonne(); };
+$('so-zurueck').onclick = () => blaettere(-1);
+$('so-vor').onclick = () => blaettere(1);
 $('d-zu').onclick = () => $('detail').close();
 $('detail').addEventListener('close', () => { if ($('detail').open) return; offen = null; $('d-inhalt').innerHTML = ''; grossUrls.forEach(u => URL.revokeObjectURL(u)); grossUrls = []; });
 $('d-weg').onclick = loesche;
