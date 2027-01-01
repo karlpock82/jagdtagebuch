@@ -1,5 +1,5 @@
 /* Macht die App ohne Netz startbar. Bei jeder Änderung an der App VERSION erhöhen. */
-const VERSION = '13';
+const VERSION = '14';
 const CACHE = 'jagd-app-' + VERSION, SCHRIFT = 'jagd-schrift';
 const DATEIEN = ['./', 'index.html', 'app.js', 'spiel.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 const SCHRIFT_CSS = 'https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Zilla+Slab:wght@600;700&display=swap';

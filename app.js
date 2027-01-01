@@ -274,7 +274,7 @@ async function runde() {
   });
   /* 4. Karten fürs Revier holen */
   if (kopf && !baum.truncated) await holeKarten(baum.tree);
-  /* 5. Bestleistungen im Ansitz-Spiel; ein Fehler dabei hält das Tagebuch nicht auf */
+  /* 5. Bestleistungen im Laufspiel; ein Fehler dabei hält das Tagebuch nicht auf */
   if (!baum.truncated) try { geschrieben = await gleicheSpiel(baum.tree) || geschrieben; } catch (f) { if (!f.art) console.error(f); unklar = true; }
   A.kopf = geschrieben || unklar ? null : kopf;
 }
@@ -1099,24 +1099,24 @@ async function sichere() {
   } finally { if (E === e || !E) { sichert = false; sperre(false); } maleEntwuerfe(); }
 }
 
-/* ---------- Ansitz-Spiel ----------
-   Das Spiel selbst steht in spiel.js. Hier liegen nur die Bestleistungen, am Gerät und je Jäger in spiel/<name>.json:
+/* ---------- Laufspiel ----------
+   Das Spiel selbst steht in spiel.js. Hier liegen nur die Bestleistungen, am Gerät und je Jäger in lauf/<name>.json:
    {karl: {d: {punkte, datum}, sha, fern: Punkte laut GitHub, gesendet}}. Es gilt immer die höhere Zahl. */
-const spielOffen = () => { const r = merk.lies('spiel', {})[S.slot]; return !!r && r.d.punkte > r.fern; };
-const besteSpiele = () => Object.fromEntries(Object.keys(NAMEN).map(w => [w, merk.lies('spiel', {})[w]?.d.punkte || 0]));
-function setzSpiel(wer, neu) { const s = merk.lies('spiel', {}); s[wer] = neu(s[wer] || {d: {punkte: 0}, sha: null, fern: 0}); merk.setz('spiel', s); maleSpiel(); }
+const spielOffen = () => { const r = merk.lies('lauf', {})[S.slot]; return !!r && r.d.punkte > r.fern; };
+const besteSpiele = () => Object.fromEntries(Object.keys(NAMEN).map(w => [w, merk.lies('lauf', {})[w]?.d.punkte || 0]));
+function setzSpiel(wer, neu) { const s = merk.lies('lauf', {}); s[wer] = neu(s[wer] || {d: {punkte: 0}, sha: null, fern: 0}); merk.setz('lauf', s); maleSpiel(); }
 async function gleicheSpiel(baum) {
   let geschrieben = false;
   for (const wer of Object.keys(NAMEN)) {
-    const pfad = `spiel/${wer}.json`, c = merk.lies('spiel', {})[wer], sha = c && frisch(c) ? c.sha : baum.find(t => t.path === pfad)?.sha || null;
+    const pfad = `lauf/${wer}.json`, c = merk.lies('lauf', {})[wer], sha = c && frisch(c) ? c.sha : baum.find(t => t.path === pfad)?.sha || null;
     if (sha !== (c?.sha || null)) {
       const dort = sha && await gh('/git/blobs/' + sha, {annahme: 'application/vnd.github.raw+json', als: 'text'}).then(t => { try { const d = JSON.parse(t); return Number.isInteger(d.punkte) && d.punkte >= 0 ? d : null; } catch { return null; } });
       setzSpiel(wer, c => ({d: dort && dort.punkte >= c.d.punkte ? dort : c.d, sha, fern: dort?.punkte || 0}));
     }
     if (wer !== S.slot || !spielOffen()) continue;
-    const {d} = merk.lies('spiel', {})[wer];
+    const {d} = merk.lies('lauf', {})[wer];
     try {
-      const {content} = await schreibe(pfad, 'PUT', {message: `Ansitz-Spiel: ${name(wer)}, ${d.punkte} Punkte`, content: await zu64(new Blob([JSON.stringify(d, null, 1)])), ...(sha && {sha})});
+      const {content} = await schreibe(pfad, 'PUT', {message: `Laufspiel: ${name(wer)}, ${d.punkte} Punkte`, content: await zu64(new Blob([JSON.stringify(d, null, 1)])), ...(sha && {sha})});
       setzSpiel(wer, c => ({...c, sha: content.sha, gesendet: Date.now(), fern: d.punkte})); geschrieben = true;
     } catch (f) { setzSpiel(wer, c => ({...c, gesendet: 0})); throw f; }
   }
@@ -1124,17 +1124,18 @@ async function gleicheSpiel(baum) {
 }
 function maleSpiel() {
   const r = Object.entries(besteSpiele()).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
-  $('spiel-stand').textContent = r.length ? 'Ansitz-Spiel. ' + r.map(([w, v]) => `${name(w)} ${zahl(v)}`).join(', ') : 'Ansitz-Spiel zum Zeitvertreib';
+  $('spiel-stand').textContent = r.length ? 'Laufspiel. ' + r.map(([w, v]) => `${name(w)} ${zahl(v)}`).join(', ') : 'Laufspiel zum Zeitvertreib';
 }
-/* Der Tag im Spiel ist der echte: Schusszeiten, Wind, Mond und Niederschlag kommen aus der App */
+/* Der Tag im Spiel ist der echte: Schusszeiten und Niederschlag kommen aus der App */
 function oeffneSpiel() {
   const {station: s, bald: b} = merk.lies('wetter', {}), jetzt = Date.now(), i = (b?.t || []).findIndex(t => t > jetzt && t - jetzt < 1800000), kalt = s?.TL.findLast(x => x != null);
   KW.zeit = 0;
   $('app').inert = true;
-  JagdSpiel.oeffne({heute: heute(), ich: S.slot, namen: NAMEN, best: besteSpiele, wind: windUm(), mond: mond(heute()), nass: i >= 0 && b.rr[i] >= .05 ? kalt != null && kalt < 1.5 ? 'schnee' : 'regen' : '',
+  JagdSpiel.oeffne({heute: heute(), ich: S.slot, namen: NAMEN, best: besteSpiele, nass: i >= 0 && b.rr[i] >= .05 ? kalt != null && kalt < 1.5 ? 'schnee' : 'regen' : '',
     frei(gruppe, n, s) { const w = SCHUSS.find(([g]) => g === gruppe)?.[1].find(w => w.n === n); if (!w) console.error('Schusszeit fehlt im Spiel:', gruppe, n); return !!w && schussArt(w, s).art === 'frei'; },
     fertig(punkte) { if (punkte <= besteSpiele()[S.slot]) return false; setzSpiel(S.slot, c => ({...c, d: {punkte, datum: heute()}})); plane(300); return true; },
     ton: merk.lies('spielton', true), merkeTon: an => merk.setz('spielton', an),
+    geht() { melde('Das Spiel läuft auf diesem Gerät leider nicht.'); },
     zu() { $('app').inert = !$('start').hidden; $('spiel-auf').focus({preventScroll: true}); }});
 }
 
