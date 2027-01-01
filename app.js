@@ -1135,6 +1135,7 @@ function oeffneSpiel() {
     frei(gruppe, n, s) { const w = SCHUSS.find(([g]) => g === gruppe)?.[1].find(w => w.n === n); if (!w) console.error('Schusszeit fehlt im Spiel:', gruppe, n); return !!w && schussArt(w, s).art === 'frei'; },
     fertig(punkte) { if (punkte <= besteSpiele()[S.slot]) return false; setzSpiel(S.slot, c => ({...c, d: {punkte, datum: heute()}})); plane(300); return true; },
     ton: merk.lies('spielton', true), merkeTon: an => merk.setz('spielton', an),
+    eier: () => merk.lies('eier', {})[S.slot] || [], merkeEi(n) { const e = merk.lies('eier', {}); e[S.slot] = [...new Set([...(e[S.slot] || []), n])]; merk.setz('eier', e); },
     geht() { melde('Das Spiel läuft auf diesem Gerät leider nicht.'); },
     zu() { $('app').inert = !$('start').hidden; $('spiel-auf').focus({preventScroll: true}); }});
 }
