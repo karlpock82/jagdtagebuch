@@ -173,7 +173,7 @@ async function runde() {
   const kopf = await holeKopf();
   let eintraege = await alleVon('eintraege'), fotos = await alleVon('fotos');
   const fehlend = () => { const da = new Set(fotos.map(f => f.id)); return eintraege.filter(r => r.stand !== 'weg').flatMap(r => r.d.fotos).filter(f => !da.has(f)); };
-  const offen = () => Object.values(merk.lies('staende', {})).some(r => r.stand !== 'ok') || eintraege.some(r => r.stand !== 'ok') || fotos.some(f => f.stand === 'neu' || f.stand === 'weg');
+  const offen = () => spielOffen() || Object.values(merk.lies('staende', {})).some(r => r.stand !== 'ok') || eintraege.some(r => r.stand !== 'ok') || fotos.some(f => f.stand === 'neu' || f.stand === 'weg');
   if (kopf && kopf === A.kopf && !offen() && !fehlend().length) return;
 
   const baum = kopf ? await gh(`/git/trees/${kopf}?recursive=1`) : {tree: []};
@@ -274,6 +274,8 @@ async function runde() {
   });
   /* 4. Karten fürs Revier holen */
   if (kopf && !baum.truncated) await holeKarten(baum.tree);
+  /* 5. Bestleistungen im Ansitz-Spiel; ein Fehler dabei hält das Tagebuch nicht auf */
+  if (!baum.truncated) try { geschrieben = await gleicheSpiel(baum.tree) || geschrieben; } catch (f) { if (!f.art) console.error(f); unklar = true; }
   A.kopf = geschrieben || unklar ? null : kopf;
 }
 
@@ -1097,6 +1099,45 @@ async function sichere() {
   } finally { if (E === e || !E) { sichert = false; sperre(false); } maleEntwuerfe(); }
 }
 
+/* ---------- Ansitz-Spiel ----------
+   Das Spiel selbst steht in spiel.js. Hier liegen nur die Bestleistungen, am Gerät und je Jäger in spiel/<name>.json:
+   {karl: {d: {punkte, datum}, sha, fern: Punkte laut GitHub, gesendet}}. Es gilt immer die höhere Zahl. */
+const spielOffen = () => { const r = merk.lies('spiel', {})[S.slot]; return !!r && r.d.punkte > r.fern; };
+const besteSpiele = () => Object.fromEntries(Object.keys(NAMEN).map(w => [w, merk.lies('spiel', {})[w]?.d.punkte || 0]));
+function setzSpiel(wer, neu) { const s = merk.lies('spiel', {}); s[wer] = neu(s[wer] || {d: {punkte: 0}, sha: null, fern: 0}); merk.setz('spiel', s); maleSpiel(); }
+async function gleicheSpiel(baum) {
+  let geschrieben = false;
+  for (const wer of Object.keys(NAMEN)) {
+    const pfad = `spiel/${wer}.json`, c = merk.lies('spiel', {})[wer], sha = c && frisch(c) ? c.sha : baum.find(t => t.path === pfad)?.sha || null;
+    if (sha !== (c?.sha || null)) {
+      const dort = sha && await gh('/git/blobs/' + sha, {annahme: 'application/vnd.github.raw+json', als: 'text'}).then(t => { try { const d = JSON.parse(t); return Number.isInteger(d.punkte) && d.punkte >= 0 ? d : null; } catch { return null; } });
+      setzSpiel(wer, c => ({d: dort && dort.punkte >= c.d.punkte ? dort : c.d, sha, fern: dort?.punkte || 0}));
+    }
+    if (wer !== S.slot || !spielOffen()) continue;
+    const {d} = merk.lies('spiel', {})[wer];
+    try {
+      const {content} = await schreibe(pfad, 'PUT', {message: `Ansitz-Spiel: ${name(wer)}, ${d.punkte} Punkte`, content: await zu64(new Blob([JSON.stringify(d, null, 1)])), ...(sha && {sha})});
+      setzSpiel(wer, c => ({...c, sha: content.sha, gesendet: Date.now(), fern: d.punkte})); geschrieben = true;
+    } catch (f) { setzSpiel(wer, c => ({...c, gesendet: 0})); throw f; }
+  }
+  return geschrieben;
+}
+function maleSpiel() {
+  const r = Object.entries(besteSpiele()).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
+  $('spiel-stand').textContent = r.length ? 'Ansitz-Spiel. ' + r.map(([w, v]) => `${name(w)} ${zahl(v)}`).join(', ') : 'Ansitz-Spiel zum Zeitvertreib';
+}
+/* Der Tag im Spiel ist der echte: Schusszeiten, Wind, Mond und Niederschlag kommen aus der App */
+function oeffneSpiel() {
+  const {station: s, bald: b} = merk.lies('wetter', {}), jetzt = Date.now(), i = (b?.t || []).findIndex(t => t > jetzt && t - jetzt < 1800000), kalt = s?.TL.findLast(x => x != null);
+  KW.zeit = 0;
+  $('app').inert = true;
+  JagdSpiel.oeffne({heute: heute(), ich: S.slot, namen: NAMEN, best: besteSpiele, wind: windUm(), mond: mond(heute()), nass: i >= 0 && b.rr[i] >= .05 ? kalt != null && kalt < 1.5 ? 'schnee' : 'regen' : '',
+    frei(gruppe, n, s) { const w = SCHUSS.find(([g]) => g === gruppe)?.[1].find(w => w.n === n); if (!w) console.error('Schusszeit fehlt im Spiel:', gruppe, n); return !!w && schussArt(w, s).art === 'frei'; },
+    fertig(punkte) { if (punkte <= besteSpiele()[S.slot]) return false; setzSpiel(S.slot, c => ({...c, d: {punkte, datum: heute()}})); plane(300); return true; },
+    ton: merk.lies('spielton', true), merkeTon: an => merk.setz('spielton', an),
+    zu() { $('app').inert = !$('start').hidden; $('spiel-auf').focus({preventScroll: true}); }});
+}
+
 /* ---------- Hinweis unten ---------- */
 let toastUhr, toastEnde;
 function toast(text, zurueck, ende) {
@@ -1168,6 +1209,7 @@ $('jetzt').onclick = () => { A.halt = 0; A.kopf = null; abgleich(); };
 document.addEventListener('click', ev => { if (ev.target.closest('[data-schluessel]')) { neuerSchluessel = true; $('s-fehler').hidden = true; maleStart(); $('schluessel').focus(); } });
 $('wechseln').onclick = () => melde_an(null);
 $('neu').onclick = neu;
+$('spiel-auf').onclick = oeffneSpiel;
 $('suche').oninput = ev => { S.suche = ev.target.value; S.zeige = 60; maleListe(); };
 document.querySelectorAll('[name=wer]').forEach(r => r.onchange = () => { S.wer = r.value; S.zeige = 60; maleListe(); });
 $('liste').addEventListener('click', ev => {
@@ -1296,7 +1338,7 @@ async function los() {
   $('f-wind').innerHTML = '<option value=""></option>' + WIND.map(w => `<option>${w}</option>`).join('');
   $('f-temp').innerHTML = '<option value=""></option>' + Array.from({length: 66}, (_, i) => 35 - i).map(t => `<option value="${t}">${String(t).replace('-', '−')} °C</option>`).join('');
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
-  route(); maleEntwuerfe(); melde_an(merk.lies('slot', null)); ladeWetter();
+  route(); maleEntwuerfe(); maleSpiel(); melde_an(merk.lies('slot', null)); ladeWetter();
   try { await lade(); } catch (f) { console.error(f); $('stand').innerHTML = '<p class="hinweis">Der Speicher auf diesem Gerät ist nicht erreichbar. Schließe die App und öffne sie neu.</p>'; return; }
   await raeumeAuf();
   abgleich();
