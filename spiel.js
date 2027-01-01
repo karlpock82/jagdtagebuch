@@ -364,19 +364,19 @@ function portrait(c, art, b, h, m, boden = .94) {
 
 /* ---------- Landschaft ----------
    Welt 1560 × 600, darüber hinaus an jeder Seite ein Rand zum Hereinziehen. Vier Bahnen von hinten nach vorne. */
-const WB = 1560, WH = 600, RAND = 340;
+const WB = 1560, WH = 600, RAND = 660;
 const TANNE = new Path2D('M30 0C32 12 38 24 46 32 42 34 40 34 38 33 42 46 48 56 55 64 50 66 46 66 43 64 47 80 53 90 60 100 48 105 38 105 34 103V120H26V103C22 105 12 105 0 100 7 90 13 80 17 64 14 66 10 66 5 64 12 56 18 46 22 33 20 34 18 34 14 32 22 24 28 12 30 0Z');
 const TSCHNEE = new Path2D('M30 0C32 12 38 24 46 32 41 29 37 27 33 30 29 25 25 30 14 32 22 24 28 12 30 0ZM38 33C42 46 48 56 55 64 48 59 43 56 37 60 31 54 24 59 17 64 16 60 20 45 22 33 27 38 33 38 38 33ZM43 64C47 80 53 90 60 100 50 94 44 92 37 96 30 90 22 94 12 97 14 84 16 74 17 64 26 70 35 70 43 64Z');
 const kamm = x => 300 - 96 * Math.exp(-(((x - 1070) / 215) ** 2));
 const wiese1 = x => 322 + 5 * Math.sin(x / 190 + 1), wiese2 = x => 390 + 9 * Math.sin(x / 240), wiese3 = x => 482 + 11 * Math.sin(x / 300 + 2);
-const BAHN = [{s: .36, y: x => kamm(x) + 1.5, wind: 6}, {s: .47, y: x => wiese1(x) + 17, wind: 5}, {s: .67, y: x => wiese2(x) + 44, wind: 3.2}, {s: .9, y: x => wiese3(x) + 68, wind: 1.8}];
+const BAHN = [{s: .36, y: x => kamm(x) + 1.5, wind: 3}, {s: .47, y: x => wiese1(x) + 17, wind: 2.5}, {s: .67, y: x => wiese2(x) + 44, wind: 1.6}, {s: .9, y: x => wiese3(x) + 68, wind: 0.9}];
 /* Dickungen, in denen Wild verschwindet und herauskommt */
 const DICKUNG = [[1, 215, 120, 46], [1, 890, 112, 42], [1, 1285, 124, 50], [2, 505, 180, 74], [2, 1105, 168, 68], [3, 130, 270, 112], [3, 1000, 250, 106]];
 const LAND = {
-  winter: {berg: '#b9c3cc', huegel: '#8fa1a8', wald: ['#4d645f', '#3d5450', '#2f4542'], kamm: ['#f4f5f3', '#dfe6e8'], wiese: [['#eceff0', '#d8e0e4'], ['#e3e9ec', '#ccd7dd'], ['#dce4e8', '#b6c4cc']], busch: ['#6a5648', '#4c3c32', '#846d5b'], halm: ['#b39a6b', '#8d7853', '#c9b488'], laub: null, vorn: '#22302f', schnee: '#fbfcfb'},
-  fruehling: {berg: '#b9b0a9', huegel: '#88a58a', wald: ['#4b7a58', '#3c684c', '#2d5440'], kamm: ['#b3c676', '#9ab565'], wiese: [['#accb70', '#96ba60'], ['#93b95a', '#7ea64e'], ['#7ba44b', '#5c863d']], busch: ['#5b8a49', '#437038', '#86b25f'], halm: ['#6f9a40', '#a2bd57', '#4c7432'], laub: ['#7fae55', '#9cc466', '#e9dfe0'], vorn: '#1f3a2a', blume: ['#f6f2dc', '#f2cf4a']},
-  sommer: {berg: '#c2b0a2', huegel: '#8a9f80', wald: ['#456c52', '#375a46', '#29473a'], kamm: ['#c6b771', '#aea864'], wiese: [['#bfb169', '#a7a55d'], ['#a3a75a', '#8a974f'], ['#87964c', '#647a3d']], busch: ['#51763f', '#3c5e35', '#739250'], halm: ['#8d8a45', '#b3a255', '#5f7038'], laub: ['#4f7642', '#66894a', '#3f6539'], vorn: '#1d3528', ballen: true, blume: ['#d6573a', '#f4ecd6']},
-  herbst: {berg: '#b5a7a2', huegel: '#8d9278', wald: ['#4a6350', '#3a5343', '#2b4237'], kamm: ['#c0a765', '#a8975a'], wiese: [['#b9a561', '#a39556'], ['#a69752', '#8c8548'], ['#8d8447', '#686b3a']], busch: ['#a0602f', '#7a4526', '#c98736'], halm: ['#a08a48', '#c2a65c', '#6f6a38'], laub: ['#c9772c', '#b1511f', '#dca43c'], vorn: '#26301f', blume: ['#8a4b25', '#a4622f']},
+  winter: {berg: '#b9c3cc', huegel: '#8fa1a8', wald: ['#4d645f', '#3d5450', '#2f4542'], kamm: ['#f4f5f3', '#dfe6e8'], wiese: [['#eceff0', '#d8e0e4'], ['#e3e9ec', '#ccd7dd'], ['#dce4e8', '#b6c4cc']], busch: ['#6a5648', '#4c3c32', '#846d5b'], halm: ['#b39a6b', '#8d7853', '#c9b488'], laub: null, vorn: '#a9b8bf', schnee: '#fbfcfb'},
+  fruehling: {berg: '#b9b0a9', huegel: '#88a58a', wald: ['#4b7a58', '#3c684c', '#2d5440'], kamm: ['#b3c676', '#9ab565'], wiese: [['#accb70', '#96ba60'], ['#93b95a', '#7ea64e'], ['#7ba44b', '#5c863d']], busch: ['#5b8a49', '#437038', '#86b25f'], halm: ['#6f9a40', '#a2bd57', '#4c7432'], laub: ['#7fae55', '#9cc466', '#e9dfe0'], vorn: '#4c7534', blume: ['#f6f2dc', '#f2cf4a']},
+  sommer: {berg: '#c2b0a2', huegel: '#8a9f80', wald: ['#456c52', '#375a46', '#29473a'], kamm: ['#c6b771', '#aea864'], wiese: [['#bfb169', '#a7a55d'], ['#a3a75a', '#8a974f'], ['#87964c', '#647a3d']], busch: ['#51763f', '#3c5e35', '#739250'], halm: ['#8d8a45', '#b3a255', '#5f7038'], laub: ['#4f7642', '#66894a', '#3f6539'], vorn: '#566b34', ballen: true, blume: ['#d6573a', '#f4ecd6']},
+  herbst: {berg: '#b5a7a2', huegel: '#8d9278', wald: ['#4a6350', '#3a5343', '#2b4237'], kamm: ['#c0a765', '#a8975a'], wiese: [['#b9a561', '#a39556'], ['#a69752', '#8c8548'], ['#8d8447', '#686b3a']], busch: ['#a0602f', '#7a4526', '#c98736'], halm: ['#a08a48', '#c2a65c', '#6f6a38'], laub: ['#c9772c', '#b1511f', '#dca43c'], vorn: '#5d6235', blume: ['#8a4b25', '#a4622f']},
 };
 const jahreszeit = m => m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'fruehling' : m <= 8 ? 'sommer' : 'herbst';
 /* Gleichbleibender Zufall, damit das Revier immer gleich aussieht */
@@ -408,12 +408,12 @@ function baueLand(m) {
     } else tanne(s, x, wiese1(x) + 3, 92 + r() * 62, L.wald[1 + (r() * 2 | 0)], true);
   }
   for (const x of [748, 790, 1336, 1372]) tanne(s, x, wiese1(x) + 3, 118 + r() * 22, L.wald[2], true);
-  const flaeche = f => { const p = [[-RAND - 40, f(-RAND - 40)]]; for (let x = -RAND; x <= WB + RAND; x += 50) p.push([x, f(x)]); const w = kurve(p, false); w.lineTo(WB + RAND, WH + 300); w.lineTo(-RAND - 40, WH + 300); w.closePath(); return w; };
+  const flaeche = f => { const p = [[-RAND - 40, f(-RAND - 40)]]; for (let x = -RAND; x <= WB + RAND; x += 50) p.push([x, f(x)]); const w = kurve(p, false); w.lineTo(WB + RAND, WH + 700); w.lineTo(-RAND - 40, WH + 700); w.closePath(); return w; };
   l.kamm = flaeche(kamm); l.wiesen = [wiese1, wiese2, wiese3].map(flaeche);
   /* Grasbüschel, Blumen und Mahdstreifen je Bahn, davor jeweils die Dickungen */
   [1, 2, 3].forEach(n => {
     const oben = [0, wiese1, wiese2, wiese3][n], unten = [0, wiese2, wiese3, () => WH + 30][n], k = BAHN[n].s, g = neu('gras' + n), b = neu('busch' + n);
-    for (let i = 0, zahl = (art === 'winter' ? 190 : 620) * (n === 3 ? 1.3 : 1); i < zahl; i++) {
+    for (let i = 0, zahl = (art === 'winter' ? 245 : 800) * (n === 3 ? 1.3 : 1); i < zahl; i++) {
       const x = -RAND + r() * (WB + 2 * RAND), y = misch(oben(x) + 7, unten(x), r()), h = (7 + r() * 11) * k, p = g.nimm(x, L.halm[r() * 3 | 0]);
       for (let j = 0; j < 4; j++) { const dx = (j - 1.5) * 2.4 * k, q = dx * 1.8 + (r() - .5) * 4 * k; p.moveTo(x + dx - .7 * k, y); p.quadraticCurveTo(x + dx, y - h * .6, x + dx + q, y - h); p.quadraticCurveTo(x + dx + 1.2 * k, y - h * .5, x + dx + .8 * k, y); }
       if (L.blume && i % 9 === 0) rund(g.nimm(x, L.blume[i % 2]), x, y - h, 1.5 * k);
@@ -428,8 +428,13 @@ function baueLand(m) {
       const q = b.nimm(x, L.halm[1]); for (let i = 0; i < 22; i++) { const u = x - breit / 2 + r() * breit, h = (16 + r() * 22) * k; q.moveTo(u - k, y + 5); q.quadraticCurveTo(u, y - h * .5, u + (r() - .5) * 14 * k, y - h); q.quadraticCurveTo(u + 1.5 * k, y - h * .4, u + k, y + 5); }
     }
   });
-  /* Ganz vorne: dunkles Gras und Äste rund um den Ansitz */
-  s = neu('vorn'); for (let x = -RAND; x < WB + RAND; x += 4.5) { const h = 14 + r() * 24 + 15 * Math.abs(Math.sin(x / 140)), q = (r() - .5) * 18, p = s.nimm(x, L.vorn); p.moveTo(x - 2.5, WH + 200); p.lineTo(x - 2.5, WH); p.quadraticCurveTo(x, WH - h * .6, x + q, WH - h); p.quadraticCurveTo(x + 3, WH - h * .5, x + 4.5, WH); p.lineTo(x + 4.5, WH + 200); }
+  /* Ganz vorne: hohes Gras, und die Wiese geht bis unter den Hochstand weiter */
+  s = neu('vorn');
+  for (let i = 0, zahl = art === 'winter' ? 260 : 900; i < zahl; i++) {
+    const x = -RAND + r() * (WB + 2 * RAND), t = i / zahl, y = WH + 4 + 420 * t * t, k = 1.1 + t * .9, h = (9 + r() * 15) * k, p = s.nimm(x, i % 4 ? L.halm[r() * 3 | 0] : L.vorn);
+    for (let j = 0; j < 5; j++) { const dx = (j - 2) * 2.6 * k, q = dx * 1.7 + (r() - .5) * 6 * k; p.moveTo(x + dx - .8 * k, y); p.quadraticCurveTo(x + dx, y - h * .6, x + dx + q, y - h); p.quadraticCurveTo(x + dx + 1.4 * k, y - h * .5, x + dx + .9 * k, y); }
+    if (L.blume && i % 7 === 0) rund(s.nimm(x, L.blume[i % 2]), x, y - h, 1.7 * k);
+  }
   LANDKARTE.set(art, l); return l;
 }
 /* Dinge in der Landschaft */
@@ -446,7 +451,7 @@ const farbe = (a, b, t) => { const z = h => [1, 3, 5].map(i => parseInt(h.slice(
 /* Himmel von Abendsonne bis Nacht */
 const HIMMEL = [[0, '#f2a78c', '#ffe6c0'], [.35, '#b9718d', '#fbb988'], [.65, '#4d4d80', '#d98a7c'], [1, '#0b1530', '#31507a']];
 const himmel = t => { let i = 0; while (i < 2 && t > HIMMEL[i + 1][0]) i++; const [a, b] = [HIMMEL[i], HIMMEL[i + 1]], k = klemm((t - a[0]) / (b[0] - a[0]), 0, 1); return [farbe(a[1], b[1], k), farbe(a[2], b[2], k)]; };
-const STERNE = (r => Array.from({length: 90}, () => [-RAND + r() * (WB + 2 * RAND), -60 + r() * 270, .5 + r() * .9, r() * 6]))(wuerfel(9));
+const STERNE = (r => Array.from({length: 210}, () => [-RAND + r() * (WB + 2 * RAND), -480 + r() * 690, .5 + r() * .9, r() * 6]))(wuerfel(9));
 
 /* Zeichnet die Welt: Mitte cx/cy, k Bildpunkte je Einheit. Erst das Gelände, dann Dunkelheit darüber, zuletzt der Himmel dahinter. */
 const SCHICHT = {art: '', l: []};
@@ -478,12 +483,12 @@ function maleWelt(c, b, h, dpr, cx, cy, k, w, glas, merken) {
   schicht(2, () => { zeig('busch1'); boden(l.wiesen[1], L.wiese[1], 384, 490); ding(2); zeig('gras2'); }); bruch(2); stuecke(2);
   schicht(3, () => { zeig('busch2'); boden(l.wiesen[2], L.wiese[2], 474, 610); zeig('gras3'); }); bruch(3); stuecke(3);
   schicht(4, () => { zeig('busch3'); zeig('vorn'); });
-  const nacht = klemm(t * .8, 0, .78) * (glas ? .8 : 1);
+  const nacht = klemm(t * .8, 0, .78) * (glas ? .62 : 1);
   c.globalCompositeOperation = 'source-atop'; c.fillStyle = `rgba(${Math.round(misch(70, 8, t))},${Math.round(misch(34, 17, t))},${Math.round(misch(48, 40, t))},${nacht.toFixed(3)})`; c.fillRect(x0, y0, x1 - x0, y1 - y0);
   /* Himmel, von vorne nach hinten */
   if (y0 < 330) {
     c.globalCompositeOperation = 'destination-over'; const [oben, unten] = himmel(t);
-    c.globalAlpha = .5 * (1 - t * .6); for (const [x, y, a] of [[180, 92, 150], [520, 58, 210], [905, 104, 180], [1310, 70, 230], [1660, 110, 160]]) { c.fillStyle = t < .6 ? '#ffe9d2' : '#8d7f9c'; c.beginPath(); c.ellipse(x + w.t * 1.2, y, a, 5, -.02, 0, KREIS); c.ellipse(x + 60 + w.t * 1.2, y + 11, a * .7, 3.5, -.02, 0, KREIS); c.fill(); } c.globalAlpha = 1;
+    c.globalAlpha = .5 * (1 - t * .6); for (const [x, y, a] of [[-420, 84, 190], [-130, 62, 160], [180, 92, 150], [520, 58, 210], [905, 104, 180], [1310, 70, 230], [1660, 110, 160], [1990, 76, 200]]) { c.fillStyle = t < .6 ? '#ffe9d2' : '#8d7f9c'; c.beginPath(); c.ellipse(x + w.t * 1.2, y, a, 5, -.02, 0, KREIS); c.ellipse(x + 60 + w.t * 1.2, y + 11, a * .7, 3.5, -.02, 0, KREIS); c.fill(); } c.globalAlpha = 1;
     const mx = 560, my = misch(215, 78, klemm(t * 1.1, 0, 1)), ma = klemm((t - .3) * 2.5, 0, 1);
     if (ma && !w.nass) { c.globalAlpha = ma; c.save(); c.translate(mx, my); const q = w.mond, r = 25, e = Math.max(.01, Math.abs(1 - 2 * q.licht) * r); if (!q.zu) c.scale(-1, 1); c.fillStyle = '#ffeebf'; c.beginPath(); c.arc(0, 0, r, -Math.PI / 2, Math.PI / 2); c.ellipse(0, 0, e, r, 0, Math.PI / 2, -Math.PI / 2, q.licht < .5); c.fill(); punkt(c, 0, 0, r, 'rgba(120,130,160,.35)'); c.restore(); c.globalAlpha = ma * .25 * w.mond.licht; punkt(c, mx, my, 60, '#ffeebf'); c.globalAlpha = 1; }
     if (t > .5 && !w.nass) for (const [x, y, r, p] of STERNE) if (x > x0 && x < x1) { c.globalAlpha = klemm((t - .5) * 2.2, 0, 1) * (.55 + .45 * Math.sin(w.t * 2 + p)); punkt(c, x, y, r, '#fff'); } c.globalAlpha = 1;
@@ -492,7 +497,7 @@ function maleWelt(c, b, h, dpr, cx, cy, k, w, glas, merken) {
   }
   c.globalCompositeOperation = 'source-over';
   /* Schneefall oder Regen */
-  if (w.nass) { const schnee = w.nass === 'schnee', n = glas ? 90 : 120, d = 1 / k; c.globalAlpha = schnee ? .8 : .35; c.fillStyle = c.strokeStyle = '#eef4fa'; c.lineWidth = 1.1 * d; c.beginPath();
+  if (w.nass) { const schnee = w.nass === 'schnee', n = glas ? 150 : 120, d = 1 / k; c.globalAlpha = schnee ? .8 : .35; c.fillStyle = c.strokeStyle = '#eef4fa'; c.lineWidth = 1.1 * d; c.beginPath();
     for (let i = 0; i < n; i++) { const f = .6 + i % 5 * .16, x = x0 + (((i * 97.3 + w.wind.quer * 40 * w.t * f + (schnee ? Math.sin(w.t + i) * 9 : 0) - x0 * k * .3) % b + b) % b) * d, y = y0 + ((i * 61.7 + w.t * (schnee ? 42 : 520) * f) % h) * d; if (schnee) { const r = (1 + i % 3 * .7) * d; c.moveTo(x + r, y); c.arc(x, y, r, 0, KREIS); } else { c.moveTo(x, y); c.lineTo(x - w.wind.quer * 4 * d, y + 13 * d); } }
     schnee ? c.fill() : c.stroke(); c.globalAlpha = 1; }
 }
@@ -523,33 +528,34 @@ const Ton = {
 const STIL = `
 #spiel{position:fixed;inset:0;z-index:4;background:#0b1813;color:#f2f8f3;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 #spiel button{color:inherit;min-width:44px;min-height:44px}
-#sp-buehne{position:absolute;inset:0;display:grid;grid-template:"kopf" auto "weit" auto "info" auto "glas" minmax(0,1fr) "tasten" auto/minmax(0,1fr);padding:calc(4px + var(--oben)) 0 max(14px,var(--unten))}
-#sp-kopf{grid-area:kopf;display:flex;align-items:center;gap:6px;padding:0 6px}
+#sp-buehne{position:absolute;inset:0;isolation:isolate;display:grid;grid-template:"kopf" auto "weit" auto "info" auto "glas" minmax(0,1fr) "tasten" auto/minmax(0,1fr);padding:calc(4px + var(--oben)) 0 max(14px,var(--unten))}
+#sp-kopf{grid-area:kopf;z-index:2;display:flex;align-items:center;gap:6px;margin:0 10px;padding:0 4px;border-radius:22px;background:rgba(11,24,19,.6)}
 #sp-kopf button{display:grid;place-items:center;width:44px;height:44px}
 #sp-licht{flex:1;position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,#16264a,#8c5a8c 38%,#f0946a 70%,#ffd9a0);overflow:hidden}
 #sp-licht i{position:absolute;inset:0;background:#0b1813;opacity:.82;transform-origin:right;transform:scaleX(0)}
 #sp-zeit{min-width:34px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 #sp-zeit.knapp{color:#ff9d78}
-#sp-weit{grid-area:weit;display:block;width:100%;touch-action:none}
-#sp-info{grid-area:info;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 14px;padding:8px 16px 6px}
+#sp-weit{grid-area:weit;z-index:1;display:block;width:100%;touch-action:none;border-bottom:3px solid #fff8ea}
+#sp-info{grid-area:info;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 12px;margin:8px 10px 0;padding:8px 14px;border-radius:16px;background:rgba(11,24,19,.66);z-index:1;pointer-events:none}
 #sp-punkte{font:700 30px/1 "Zilla Slab",Rockwell,serif;font-variant-numeric:lining-nums tabular-nums;min-width:2.400em}
-#sp-patronen{display:flex;gap:5px}
-#sp-patronen i{width:8px;height:24px;border-radius:4px 4px 1px 1px;background:linear-gradient(#c98d5a 36%,#d9b04a 36%)}
-#sp-patronen i.aus{background:none;box-shadow:inset 0 0 0 1.500px #47604f}
+#sp-patronen{display:flex;gap:4px}
+#sp-patronen i{width:6px;height:22px;border-radius:3px 3px 1px 1px;background:linear-gradient(#c98d5a 36%,#d9b04a 36%)}
+#sp-patronen i.aus{background:none;box-shadow:inset 0 0 0 1.500px #8fa698}
 #sp-wind{font-size:15px;font-weight:600;white-space:nowrap}
-#sp-frei{grid-column:1/-1;font-size:14px;line-height:1.3;color:#b9cdbf}
+#sp-frei{grid-column:1/-1;font-size:14px;line-height:1.3;color:#dbe7de}
 #sp-frei b{color:#f2f8f3}
-#sp-zone{grid-area:glas;position:relative;touch-action:none;display:grid;place-items:center;overflow:hidden}
-#sp-glas{display:block;border-radius:50%;touch-action:none;box-shadow:0 0 0 5px #050a08,0 0 0 7px #2a3a31}
-#sp-ruf{position:absolute;left:12px;right:12px;top:9%;text-align:center;pointer-events:none;text-shadow:0 1px 3px #000,0 0 14px #000;line-height:1.15;opacity:0;transition:opacity .2s}
+#sp-zone{position:absolute;inset:0;z-index:0;touch-action:none}
+#sp-glas{position:absolute;left:0;display:block;touch-action:none}
+#sp-mitte{grid-area:glas;position:relative;z-index:1;pointer-events:none}
+#sp-ruf{position:absolute;left:12px;right:12px;top:12px;text-align:center;pointer-events:none;text-shadow:0 1px 3px #000,0 0 14px #000;line-height:1.15;opacity:0;transition:opacity .2s}
 #sp-ruf.da{opacity:1}
 #sp-ruf b{display:block;font:700 27px/1.1 "Zilla Slab",Rockwell,serif}
 #sp-ruf span{font-size:16px;font-weight:600}
 #sp-ruf.gut b{color:#ffd98f}#sp-ruf.schlecht b{color:#ff9d78}
-#sp-tasten{grid-area:tasten;display:grid;grid-template-columns:76px 1fr 116px;align-items:center;gap:12px;padding:8px 20px 0;touch-action:none}
-#sp-tasten button{border-radius:999px;font-weight:700;touch-action:none}
+#sp-tasten{grid-area:tasten;display:grid;grid-template-columns:76px 1fr 116px;align-items:center;gap:12px;padding:8px 20px 0;touch-action:none;z-index:1;pointer-events:none}
+#sp-tasten button{pointer-events:auto;border-radius:999px;font-weight:700;touch-action:none}
 #sp-pfiff{width:76px;height:76px;background:#1c4a39}
-#sp-zoom{justify-self:center;height:48px;padding:0 18px;box-shadow:inset 0 0 0 1.500px #47604f}
+#sp-zoom{justify-self:center;height:48px;padding:0 18px;background:rgba(11,24,19,.72)}
 #sp-schuss{width:116px;height:88px;background:#ff6a1f;color:#1f0c00!important;font-size:19px}
 #sp-schuss.haelt{background:#ffb183;box-shadow:0 0 0 4px #ff6a1f}
 #sp-schuss:disabled{opacity:.4}
@@ -586,9 +592,10 @@ const STIL = `
 @media(orientation:landscape){
 #sp-buehne{grid-template:"glas kopf" auto "glas weit" auto "glas info" auto "glas tasten" minmax(0,1fr)/minmax(0,min(56vw,100vh)) minmax(0,1fr);padding:calc(8px + var(--oben)) env(safe-area-inset-right,0px) max(8px,var(--unten)) env(safe-area-inset-left,0px);column-gap:6px}
 #sp-tasten{align-self:center}
+#sp-weit{border-left:3px solid #fff8ea;border-radius:0 0 0 14px}
 }
 @media(max-height:500px){.sp-bild h2,.sp-bild button{color:#fff!important;text-shadow:0 1px 3px #000,0 0 12px #000;filter:drop-shadow(0 1px 2px #000)}}
-@media(max-height:600px) and (orientation:portrait){#sp-tasten{grid-template-columns:60px 1fr 100px;padding-top:6px}#sp-pfiff{width:60px;height:60px}#sp-schuss{width:100px;height:64px}#sp-info{padding:5px 14px 4px}#sp-punkte{font-size:25px}}
+@media(max-height:600px) and (orientation:portrait){#sp-tasten{grid-template-columns:60px 1fr 100px;padding-top:6px}#sp-pfiff{width:60px;height:60px}#sp-schuss{width:100px;height:64px}#sp-info{padding:5px 12px;margin-top:6px}#sp-punkte{font-size:25px}}
 `;
 const KREUZ = '<svg class="i" aria-hidden="true"><use href="#i-zu"/></svg>';
 const TONBILD = an => `<svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z${an ? 'M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.5 0 0 1 0 11' : 'M16 9.500l5 5M21 9.500l-5 5'}"/></svg>`;
@@ -597,7 +604,7 @@ const HTML = `
   <div id="sp-kopf"><button type="button" id="sp-pause" aria-label="Pause"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5.500v13M15 5.500v13"/></svg></button><div id="sp-licht" role="img" aria-label="Restliches Büchsenlicht"><i></i></div><span id="sp-zeit"></span><button type="button" id="sp-ton"></button></div>
   <canvas id="sp-weit" aria-label="Blick vom Hochstand. Antippen richtet das Zielfernrohr dorthin."></canvas>
   <div id="sp-info"><span id="sp-punkte"></span><span id="sp-patronen" role="img"></span><span id="sp-wind"></span><span id="sp-frei"></span></div>
-  <div id="sp-zone"><canvas id="sp-glas" aria-label="Zielfernrohr"></canvas><p id="sp-ruf" role="status"><b></b><span></span></p></div>
+  <div id="sp-zone"><canvas id="sp-glas" aria-label="Blick durchs Zielfernrohr"></canvas></div><div id="sp-mitte"><p id="sp-ruf" role="status"><b></b><span></span></p></div>
   <div id="sp-tasten"><button type="button" id="sp-pfiff">Pfiff</button><button type="button" id="sp-zoom" aria-label="Vergrößerung ändern"></button><button type="button" id="sp-schuss">Schuss</button></div>
 </div>
 <div class="sp-blatt" id="sp-start"><div class="sp-rolle"><div class="sp-bild"><canvas></canvas><h2>Letztes Büchsenlicht</h2><button type="button" id="sp-zu" aria-label="Spiel schließen">${KREUZ}</button></div>
@@ -605,7 +612,7 @@ const HTML = `
   <h3>Wann gehst du ansitzen?</h3><div class="sp-tage"></div>
   <h3 id="sp-freititel"></h3><ul class="sp-wild"></ul>
   <h3>So geht es</h3><ul class="sp-regeln">
-    <li><b>Zielen</b>Zieh mit dem Finger im Zielfernrohr. Oben tippen springt dorthin, wo sich etwas rührt.</li>
+    <li><b>Zielen</b>Zieh mit dem Finger im großen Bild. Oben tippen springt dorthin, wo sich etwas rührt.</li>
     <li><b>Schießen</b>Schuss gedrückt halten heißt Luft anhalten, loslassen schießt. Ein Blattschuss zählt doppelt und bringt die Patrone zurück.</li>
     <li><b>Pfeifen</b>Ziehendes Wild verhofft kurz. Schwammerlsucher gehen heim.</li>
     <li><b>Finger gerade lassen</b>bei Schonzeit, bei geschütztem Wild und gegen den Himmel. Triffst du den Schwammerlsucher, ist die Jagdkarte weg.</li></ul></div></div>
@@ -623,7 +630,7 @@ const SPRUCH = {
 const zahl = n => n.toLocaleString('de-AT').replace('-', '−');
 const $ = id => document.getElementById(id);
 const sanft = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const DAUER = 90, MAGAZIN = 8;
+const DAUER = 90, MAGAZIN = 10;
 let O = null, G = null, tagwahl = '', bildlauf = 0, zuletzt = 0, wurzel = null;
 
 const datum = () => tagwahl ? `${O.heute.slice(0, 5)}${tagwahl}` : O.heute;
@@ -637,7 +644,7 @@ function beginne() {
   const heute = !tagwahl, w = heute && O.wind || {grad: eins([90, 270, 240, 300, 60, 120]), kmh: zuf(3, 18)};
   const quer = w.grad == null || w.kmh < 1 ? 0 : -Math.sin(w.grad * Math.PI / 180) * klemm(w.kmh / 15, .15, 1.3);
   G = {t: 0, zeit: DAUER, licht: 0, punkte: 0, patronen: MAGAZIN, serie: 0, akteure: [], brueche: [], teile: [], zahlen: [], strecke: [], land: baueLand(monat()), m: monat(), nass: heute ? O.nass || '' : '', mond: O.mond || {licht: .5, zu: true},
-    wind: {quer, kmh: w.kmh, grad: w.grad}, x: 760, y: 470, gx: 760, gy: 470, zug: [0, 0], wackel: {x: 0, y: 0}, ruhig: 1, luft: 1, haelt: false, stoss: 0, laden: 0, nah: false, blitz: 0, langsam: 0, naechstes: .6, sucherum: zuf(9, 15), raurackl: Math.random() < .2 ? zuf(35, 70) : 1e9, kauz: 50, pfiff: 0, letzte: '', ende: 0, karte: false, frei: freie(), pause: false};
+    wind: {quer, kmh: w.kmh, grad: w.grad}, x: 760, y: 470, gx: 760, gy: 470, wackel: {x: 0, y: 0}, ruhig: 1, luft: 1, haelt: false, stoss: 0, laden: 0, nah: false, blitz: 0, langsam: 0, naechstes: .6, sucherum: zuf(9, 15), raurackl: Math.random() < .2 ? zuf(35, 70) : 1e9, kauz: 50, pfiff: 0, letzte: '', ende: 0, karte: false, frei: freie(), pause: false};
   G.zu = Object.keys(WILD).filter(a => a !== 'sucher' && a !== 'raurackl' && a !== 'uhu' && gibts(a) && !G.frei.includes(a));
   for (const n of ['sp-start', 'sp-ende', 'sp-halt']) $(n).hidden = true;
   $('sp-buehne').hidden = false; $('sp-ruf').className = '';
@@ -659,13 +666,13 @@ function setze(art, bahn, wie = {}) {
     if (d.length && Math.random() < .6) { x = eins(d)[1]; dir = x < 400 ? 1 : x > 1150 ? -1 : eins([-1, 1]); } else { dir = eins([-1, 1]); x = dir > 0 ? -breit * .7 - 20 : WB + breit * .7 + 20; }
   }
   x = wie.x ?? x; dir = wie.dir ?? dir;
-  const a = {art, bahn, x, dir, tut: 'geh', z: ruhe({m: G.m, t: zuf(0, 9), ph: Math.random(), frau: Math.random() < .4}), plan: [], tempo: w.v * zuf(.85, 1.15) * s};
+  const a = {art, bahn, x, dir, tut: 'geh', z: ruhe({m: G.m, t: zuf(0, 9), ph: Math.random(), frau: Math.random() < .4}), plan: [], tempo: w.v * zuf(.7, .98) * s};
   const von = bahn ? 90 : 860, bis = bahn ? WB - 90 : 1280, halte = bahn ? 2 + (Math.random() * 2 | 0) : 2; let p = x;
   for (let i = 0; i < halte; i++) {
     let n = klemm(p + dir * zuf(110, 330) * (.5 + s * .6), von, bis); if (Math.abs(n - p) < 40) break;
     a.plan.push(['geh', n]); p = n;
     if (art === 'sucher') a.plan.push(['bueck', zuf(2.5, 5)], ['zeig', 2.6]);
-    else if (Math.random() < .8) a.plan.push(['aes', zuf(1.8, 4)], ['sich', zuf(1, 2.2)]); else a.plan.push(['sich', zuf(1.5, 3)]);
+    else if (Math.random() < .8) a.plan.push(['aes', zuf(2.6, 5)], ['sich', zuf(1.6, 3)]); else a.plan.push(['sich', zuf(2.2, 4)]);
   }
   a.plan.push(['geh', bahn ? (dir > 0 ? WB + breit + 30 : -breit - 30) : (dir > 0 ? 1365 : 775)], ['weg']);
   if (wie.warte) a.plan.unshift(['warte', wie.warte]);
@@ -674,7 +681,7 @@ function setze(art, bahn, wie = {}) {
 function rufe() {
   const da = G.akteure.filter(a => a.tut !== 'lieg'), menge = da.filter(a => a.art !== 'sucher').length;
   G.naechstes = zuf(1.7, 3) * misch(1, .7, G.licht); if (menge >= 6) return;
-  const gut = Math.random() < (da.some(a => G.frei.includes(a.art)) ? .55 : .85), liste = (gut ? G.frei : G.zu).filter(a => a !== G.letzte); if (!liste.length) return;
+  const gut = Math.random() < (da.some(a => G.frei.includes(a.art)) ? .65 : .9), liste = (gut ? G.frei : G.zu).filter(a => a !== G.letzte); if (!liste.length) return;
   const art = G.letzte = eins(liste), kammfrei = !da.some(a => a.bahn === 0) && ['rehbock', 'rehgeiss', 'hirsch', 'fuchs', 'wolf', 'hase', 'schakal', 'ueberlaeufer'].includes(art);
   const bahn = kammfrei && Math.random() < .2 ? 0 : eins(art === 'kuh' ? [1, 2] : art === 'hase' || art === 'dachs' || art === 'dackel' ? [2, 2, 3, 3] : [1, 1, 2, 2, 3]);
   const a = setze(art, bahn);
@@ -713,7 +720,7 @@ function pfeif() {
     if (a.tut === 'lieg' || a.tut === 'warte' || a.x < -60 || a.x > WB + 60) continue;
     if (a.art === 'sucher') { if (!a.heim) { a.heim = true; const l = a.x < WB / 2; a.plan = [['zeig', 1], ['geh', l ? -90 : WB + 90], ['weg']]; a.dauer = 0; a.sprach = true; a.tempo *= 1.9; sag(a, eins(SPRUCH.heim)); if (Math.abs(a.x - G.x) < 260) werte(50, a, 'Höflich heimgeschickt'); } continue; }
     if (a.gepfiffen && G.t - a.gepfiffen < 8) { flieh(a, a.x - a.dir * 50); continue; }
-    if (!a.z.renn || Math.random() < .6) { a.gepfiffen = G.t; a.halt = zuf(1.6, 2.3); a.z.kopf = Math.min(a.z.kopf, .5); }
+    if (!a.z.renn || Math.random() < .6) { a.gepfiffen = G.t; a.halt = zuf(2.2, 3); a.z.kopf = Math.min(a.z.kopf, .5); }
   }
 }
 function werte(n, a, text) { G.punkte += n; G.zahlen.push({x: a.x, y: BAHN[a.bahn].y(a.x) - WILD[a.art].l * BAHN[a.bahn].s * .7, text: (n > 0 ? '+' : '') + zahl(n), gut: n > 0, t: 0, dazu: text}); anzeige(); }
@@ -723,11 +730,11 @@ function ruf(gross, klein = '', art = '', ms = 2100) { const r = $('sp-ruf'); r.
 function schiess() {
   if (!G || G.pause || G.ende || G.laden > 0 || !G.patronen) return;
   const px = G.x + G.wackel.x, py = G.y + G.wackel.y;
-  G.patronen--; G.laden = 1.15; G.stoss = 1; G.blitz = sanft ? 0 : 1; G.haelt = false; Ton.spiel('knall');
+  G.patronen--; G.laden = .9; G.stoss = 1; G.blitz = sanft ? 0 : 1; G.haelt = false; Ton.spiel('knall');
   let tr = null;
   for (const a of G.akteure.filter(a => !['lieg', 'warte'].includes(a.tut)).sort((a, b) => b.bahn - a.bahn)) {
-    const s = BAHN[a.bahn].s, lx = (px + G.wind.quer * BAHN[a.bahn].wind - a.x) / s * a.dir, ly = (py - BAHN[a.bahn].y(a.x)) / s, q = zonen(a.art, a.z), [bx, by, br] = q.blatt;
-    const blatt = br && Math.hypot(lx - bx, ly - by) <= br * 1.12, leib = blatt || q.leib.some(([x, y, rx, ry]) => ((lx - x) / rx) ** 2 + ((ly - y) / ry) ** 2 <= 1);
+    const s = BAHN[a.bahn].s, lx = (px + G.wind.quer * BAHN[a.bahn].wind - a.x) / s * a.dir, ly = (py - BAHN[a.bahn].y(a.x)) / s, q = zonen(a.art, a.z), [bx, by, br] = q.blatt, gut = a.bahn && (a.art === 'raurackl' || G.frei.includes(a.art));
+    const blatt = br && Math.hypot(lx - bx, ly - by) <= br * (gut ? 1.45 : 1), leib = blatt || q.leib.some(([x, y, rx, ry]) => ((lx - x) / rx) ** 2 + ((ly - y) / ry) ** 2 <= (gut ? 1.25 : .9));
     if (leib) { tr = {a, blatt}; break; }
   }
   const menschen = G.akteure.filter(a => a.art === 'sucher'), nah = menschen.find(a => tr?.a !== a && Math.abs(a.x - px) < 62 * BAHN[a.bahn].s && py > BAHN[a.bahn].y(a.x) - 210 * BAHN[a.bahn].s && py < BAHN[a.bahn].y(a.x) + 30);
@@ -749,13 +756,13 @@ function schiess() {
       const weit = [0, 1.5, 1.25, 1][a.bahn], lief = a.z.gang > .5; let n = Math.round(w.p * weit * (tr.blatt ? 2 : 1) * (lief ? 1.3 : 1) / 10) * 10;
       leg(a); G.brueche.push({bahn: a.bahn, x: a.x});
       if (tr.blatt) { G.serie++; n += 25 * Math.min(4, G.serie - 1); G.patronen = Math.min(MAGAZIN, G.patronen + 1); ruf(a.art === 'raurackl' ? 'Das Raurackl!' : eins(SPRUCH.gut), a.art === 'raurackl' ? 'Das glaubt dir am Stammtisch keiner' : w.n + (G.serie > 1 ? `, ${G.serie}× Blatt in Folge` : lief ? ' im Ziehen' : ''), 'gut'); G.langsam = sanft ? 0 : .5; Ton.spiel(a.art === 'raurackl' ? 'horn' : 'gut'); }
-      else { G.serie = 0; G.zeit = Math.max(0, G.zeit - 5); ruf(w.n + ' liegt', 'Schlechter Treffer, Nachsuche: 5 Sekunden weg', '', 2300); }
+      else { G.serie = 0; G.zeit = Math.max(0, G.zeit - 3); ruf(w.n + ' liegt', 'Schlechter Treffer, Nachsuche: 3 Sekunden weg', '', 2300); }
       werte(n, a); zeile(a, n, (tr.blatt ? 'Blattschuss' : 'Nachsuche') + ['', ', weit', ', mittel', ', nah'][a.bahn]);
       if (nah && nah.bahn <= a.bahn) { werte(-300, nah); G.strecke.push({art: 'sucher', n: -300, text: 'Hinterland nicht frei'}); ruf('Hinterland nicht frei!', 'Da steht wer dahinter', 'schlecht', 2600); }
     }
   }
   if (nah && !G.karte) { sag(nah, eins(SPRUCH.schimpf)); nah.droht = true; nah.heim = true; nah.plan = [['droh', 1.6], ['geh', nah.x < WB / 2 ? -90 : WB + 90], ['weg']]; nah.halt = nah.dauer = 0; nah.sprach = true; nah.z.renn = false; nah.tempo = 150 * BAHN[nah.bahn].s; if (!tr) { werte(-150, nah); G.strecke.push({art: 'sucher', n: -150, text: 'Knapp daneben'}); ruf('Knapp am Schwammerlsucher vorbei!', 'Schau, was neben dem Wild steht', 'schlecht', 2600); } }
-  for (const a of G.akteure) if (a !== tr?.a && a !== nah && a.tut !== 'warte' && a.tut !== 'lieg') { if (a.art === 'sucher') { if (!a.heim && !a.sagt) sag(a, 'Jessas!', 1.5); } else if (Math.abs(a.x - px) < 520 || Math.random() < .4) flieh(a, px); else { a.halt = zuf(1, 2); } }
+  for (const a of G.akteure) if (a !== tr?.a && a !== nah && a.tut !== 'warte' && a.tut !== 'lieg') { if (a.art === 'sucher') { if (!a.heim && !a.sagt) sag(a, 'Jessas!', 1.5); } else if (Math.abs(a.x - px) < 400 || Math.random() < .25) flieh(a, px); else { a.halt = zuf(1, 2); } }
   G.naechstes = Math.max(G.naechstes, .9); if (!G.patronen && !G.ende) { G.ende = G.t + 2.6; G.leer = true; }
   anzeige();
 }
@@ -767,15 +774,19 @@ function anzeige() {
   $('sp-patronen').innerHTML = Array.from({length: MAGAZIN}, (_, i) => `<i${i < G.patronen ? '' : ' class="aus"'}></i>`).join(''); $('sp-patronen').setAttribute('aria-label', `${G.patronen} Patronen`);
   $('sp-zoom').textContent = G.nah ? '10-fach' : '6-fach';
 }
-const F = {b: 0, h: 0, d: 0, dpr: 1, fein: 2, n: 0, zeit: 0};
+/* Weitblick b × h (davon kopf hinter der Kopfzeile); Zielbild gb × gh ab go, Fadenkreuz bei mx, my; d ist der freie Platz rundherum */
+const F = {b: 0, h: 0, kopf: 0, gb: 0, gh: 0, go: 0, mx: 0, my: 0, mo: 0, mu: 0, d: 0, dpr: 1, fein: 2, n: 0, zeit: 0};
 function messe() {
   if (!G || $('sp-buehne').hidden) return;
-  const w = $('sp-weit'), g = $('sp-glas'), z = $('sp-zone'); F.dpr = Math.min(devicePixelRatio || 1, F.fein);
-  const b = w.parentElement.clientWidth, quer = innerWidth > innerHeight; F.b = quer ? $('sp-kopf').clientWidth : b; F.h = Math.round(Math.min(F.b * .385, innerHeight * (quer ? .36 : .25)));
-  w.style.height = F.h + 'px'; w.width = F.b * F.dpr; w.height = F.h * F.dpr;
-  F.d = Math.floor(Math.max(120, Math.min(z.clientWidth - 18, z.clientHeight - 16))); g.style.width = g.style.height = F.d + 'px'; g.width = g.height = F.d * F.dpr;
+  const w = $('sp-weit'), g = $('sp-glas'), z = $('sp-mitte'), u = $('sp-buehne'), quer = innerWidth > innerHeight; F.dpr = Math.min(devicePixelRatio || 1, F.fein);
+  F.kopf = $('sp-kopf').offsetTop + $('sp-kopf').offsetHeight + 4; F.b = quer ? $('sp-kopf').offsetWidth + 20 : u.clientWidth;
+  F.h = Math.round(Math.min(F.b * .385, innerHeight * (quer ? .36 : .25))) + F.kopf;
+  w.style.height = F.h + 'px'; w.style.marginTop = 4 - F.kopf + 'px'; w.width = F.b * F.dpr; w.height = F.h * F.dpr;
+  F.go = quer ? 0 : w.offsetTop + F.h - 3; F.gb = u.clientWidth; F.gh = u.clientHeight - F.go;
+  g.style.top = F.go + 'px'; g.style.width = F.gb + 'px'; g.style.height = F.gh + 'px'; g.width = F.gb * F.dpr; g.height = F.gh * F.dpr;
+  F.mo = z.offsetTop - F.go; F.mu = F.mo + z.offsetHeight; F.mx = z.offsetLeft + z.offsetWidth / 2; F.my = (F.mo + F.mu) / 2; F.d = Math.max(120, Math.min(z.offsetWidth - 18, z.offsetHeight - 16));
 }
-const weitk = () => F.b / WB, glask = () => F.d / (G.nah ? 195 : 330);
+const weitk = () => F.b / WB, glask = () => F.d / (G.nah ? 180 : 300);
 function takt(jetzt) {
   bildlauf = 0; if (!G || G.pause) return;
   let dt = (jetzt - zuletzt) / 1000; zuletzt = jetzt;
@@ -791,10 +802,9 @@ function rechne(dt) {
   G.laden = Math.max(0, G.laden - echt); G.stoss = Math.max(0, G.stoss - echt * 2.6); G.blitz = Math.max(0, G.blitz - echt * 9);
   for (const t of Tasten) { const v = (G.nah ? 95 : 165) * echt; if (t === 'ArrowLeft') G.x -= v; if (t === 'ArrowRight') G.x += v; if (t === 'ArrowUp') G.y -= v; if (t === 'ArrowDown') G.y += v; }
   G.x = klemm(G.x, 0, WB); G.y = klemm(G.y, 130, 592);
-  G.luft = klemm(G.luft + (G.haelt ? -echt / 2.8 : echt / 2), 0, 1);
-  const soll = G.haelt ? (G.luft > 0 ? .13 : 1.7) : 1; G.ruhig += (soll - G.ruhig) * Math.min(1, echt * (G.haelt && G.luft > 0 ? 7 : 3));
-  const w = performance.now() / 1000, a = 4.6 * G.ruhig; G.wackel = {x: a * (Math.sin(w * 1.13) + .45 * Math.sin(w * 2.71 + 1)), y: a * (.9 * Math.sin(w * 1.59 + 2) + .35 * Math.sin(w * 3.3)) - Math.sin(G.stoss * Math.PI / 2) * G.stoss * 34};
-  G.zug = G.zug.map(v => v * Math.exp(-echt * 9));
+  G.luft = klemm(G.luft + (G.haelt ? -echt / 4 : echt / 1.6), 0, 1);
+  const soll = G.haelt ? (G.luft > 0 ? .1 : 1.3) : 1; G.ruhig += (soll - G.ruhig) * Math.min(1, echt * (G.haelt && G.luft > 0 ? 7 : 3));
+  const w = performance.now() / 1000, a = 2.9 * G.ruhig; G.wackel = {x: a * (Math.sin(w * 1.13) + .45 * Math.sin(w * 2.71 + 1)), y: a * (.9 * Math.sin(w * 1.59 + 2) + .35 * Math.sin(w * 3.3)) - Math.sin(G.stoss * Math.PI / 2) * G.stoss * 34};
   for (const q of G.akteure) bewege(q, dt);
   G.akteure = G.akteure.filter(q => !q.fort && !(q.tut === 'lieg' && q.liegt > 3));
   for (const q of G.teile) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 190 * dt; } G.teile = G.teile.filter(q => q.t < (q.pilz ? 2.2 : .7));
@@ -815,22 +825,21 @@ function zeichne() {
   maleWelt(w, F.b, F.h, F.dpr, WB / 2, oben + F.h / 2 / k, k, G, false, true); teile(w);
   /* Wo das Zielfernrohr hinschaut */
   const r = F.d / 2 / gk; w.strokeStyle = '#ff6a1f'; w.lineWidth = 2 / k; w.beginPath(); w.arc(zx, zy, Math.min(r, 110), 0, KREIS); w.stroke();
-  maleWelt(g, F.d, F.d, F.dpr, zx, zy, gk, G, true); teile(g);
-  g.setTransform(F.dpr, 0, 0, F.dpr, 0, 0); const m = F.d / 2, px = (x, y) => [(x - zx) * gk + m, (y - zy) * gk + m];
-  for (const q of G.zahlen) { const [x, y] = px(q.x, q.y - q.t * 16); g.globalAlpha = klemm(3.4 - q.t * 2, 0, 1); schrift(g, q.text, klemm(x, 50, F.d - 50), klemm(y, 66, F.d - 30), 25, q.gut ? '#ffd98f' : '#ff9d78', '"Zilla Slab",serif'); g.globalAlpha = 1; }
-  for (const a of G.akteure) if (a.sagt) { const s = BAHN[a.bahn].s, [x, y] = px(a.x, BAHN[a.bahn].y(a.x) - (a.art === 'kuh' ? 175 : misch(205, 120, a.z.beuge || 0)) * s); if (x > -40 && x < F.d + 40 && y > 0 && y < F.d + 20) blase(g, a.sagt[0], x, y); }
-  /* Absehen 4 mit Leuchtpunkt */
-  const d = F.d; g.fillStyle = '#0a0f0d'; for (const [x, y, b, h] of [[0, m - 2.5, d * .3, 5], [d * .7, m - 2.5, d * .3, 5], [m - 2.5, d * .7, 5, d * .3]]) { g.fillRect(x, y, b, h); } g.fillRect(d * .3, m - .75, d * .4, 1.5); g.fillRect(m - .75, d * .22, 1.5, d * .48);
-  punkt(g, m, m, 2.6, '#ff2a12'); g.globalAlpha = .25 + G.licht * .3; punkt(g, m, m, 6, '#ff2a12'); g.globalAlpha = 1;
-  /* Rand des Glases, wandert beim Schwenken mit */
-  const [ox, oy] = [klemm(-G.zug[0] * .5, -16, 16), klemm(-G.zug[1] * .5 - G.stoss * 22, -26, 16)], v = g.createRadialGradient(m + ox, m + oy, d * .41, m + ox, m + oy, d * .515); v.addColorStop(0, 'rgba(3,7,5,0)'); v.addColorStop(.55, 'rgba(3,7,5,.3)'); v.addColorStop(1, 'rgba(3,7,5,.98)'); g.fillStyle = v; g.fillRect(0, 0, d, d);
-  if (G.haelt || G.luft < .98) { g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = 'rgba(242,248,243,.25)'; g.beginPath(); g.arc(m, m, m - 10, Math.PI * .35, Math.PI * .65); g.stroke(); g.strokeStyle = G.luft > .3 ? '#f2f8f3' : '#ff9d78'; g.beginPath(); g.arc(m, m, m - 10, Math.PI * (.65 - .3 * G.luft), Math.PI * .65); g.stroke(); }
-  if (G.blitz) { g.fillStyle = `rgba(255,236,200,${(G.blitz * .75).toFixed(2)})`; g.fillRect(0, 0, d, d); }
+  const {gb, gh, mx, my, d} = F; maleWelt(g, gb, gh, F.dpr, zx + (gb / 2 - mx) / gk, zy + (gh / 2 - my) / gk, gk, G, true); teile(g);
+  g.setTransform(F.dpr, 0, 0, F.dpr, 0, 0); const px = (x, y) => [(x - zx) * gk + mx, (y - zy) * gk + my];
+  for (const q of G.zahlen) { const [x, y] = px(q.x, q.y - q.t * 16); g.globalAlpha = klemm(3.4 - q.t * 2, 0, 1); schrift(g, q.text, klemm(x, 50, F.mx * 2 - 50), klemm(y, F.mo + 80, F.mu - 30), 25, q.gut ? '#ffd98f' : '#ff9d78', '"Zilla Slab",serif'); g.globalAlpha = 1; }
+  for (const a of G.akteure) if (a.sagt) { const s = BAHN[a.bahn].s, [x, y] = px(a.x, BAHN[a.bahn].y(a.x) - (a.art === 'kuh' ? 175 : misch(205, 120, a.z.beuge || 0)) * s); if (x > -40 && x < mx * 2 + 40 && y > F.mo && y < F.mu + 20) blase(g, a.sagt[0], x, y); }
+  /* Absehen 4 mit Leuchtpunkt, mit hellem Saum für die Nacht */
+  for (const [f, e] of [[`rgba(242,248,243,${(.2 + G.licht * .3).toFixed(2)})`, 1], ['#0a0f0d', 0]]) { g.fillStyle = f; for (const [x, y, b, h] of [[-.48 * d, -2, .2 * d, 4], [.28 * d, -2, .2 * d, 4], [-2, .28 * d, 4, .2 * d], [-.28 * d, -.75, .56 * d, 1.5], [-.75, -.28 * d, 1.5, .56 * d]]) g.fillRect(mx + x - e, my + y - e, b + 2 * e, h + 2 * e); }
+  punkt(g, mx, my, 2.6, '#ff2a12'); g.globalAlpha = .25 + G.licht * .3; punkt(g, mx, my, 6, '#ff2a12'); g.globalAlpha = 1;
+  /* Atem */
+  if (G.haelt || G.luft < .98) { const r = d * .4; g.lineCap = 'round'; for (const [b, f, v] of [[8, 'rgba(11,24,19,.55)', 1], [4, G.luft > .3 ? '#f2f8f3' : '#ff9d78', G.luft]]) { g.lineWidth = b; g.strokeStyle = f; g.beginPath(); g.arc(mx, my, r, Math.PI * (.65 - .3 * v), Math.PI * .65); g.stroke(); } }
+  if (G.blitz) { g.fillStyle = `rgba(255,236,200,${(G.blitz * .75).toFixed(2)})`; g.fillRect(0, 0, gb, gh); }
 }
 function teile(c) { for (const q of G.teile) { if (q.pilz) { c.save(); c.translate(q.x, q.y); c.rotate(q.vx * q.t * .1); c.fillStyle = '#f0e3c8'; c.fillRect(-q.r * .3, 0, q.r * .6, q.r); c.fillStyle = '#9a5b2a'; c.beginPath(); c.ellipse(0, 0, q.r, q.r * .75, 0, Math.PI, 0); c.fill(); c.restore(); } else { c.globalAlpha = 1 - q.t / .7; punkt(c, q.x, q.y, q.r, q.f); c.globalAlpha = 1; } } }
 function schrift(c, t, x, y, px, f, art = '"Hanken Grotesk",system-ui,sans-serif') { c.font = `700 ${px}px ${art}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = 'rgba(5,12,9,.75)'; c.strokeText(t, x, y); c.fillStyle = f; c.fillText(t, x, y); }
 function blase(c, t, x, y) {
-  c.font = '600 15px "Hanken Grotesk",system-ui,sans-serif'; const b = c.measureText(t).width + 22, l = klemm(x - b / 2, 26, F.d - 26 - b), o = klemm(y - 44, 78, F.d - 80);
+  c.font = '600 15px "Hanken Grotesk",system-ui,sans-serif'; const b = c.measureText(t).width + 22, l = klemm(x - b / 2, 14, F.mx * 2 - 14 - b), o = klemm(y - 44, F.mo + 78, F.mu - 80);
   c.fillStyle = '#fbfaf4'; c.beginPath(); const r = 12, h = 31; c.moveTo(l + r, o); c.arcTo(l + b, o, l + b, o + h, r); c.arcTo(l + b, o + h, l, o + h, r); const sp = klemm(x, l + 20, l + b - 20); c.lineTo(sp + 7, o + h); c.lineTo(klemm(x, sp - 12, sp + 12), o + h + 10); c.lineTo(sp - 7, o + h); c.arcTo(l, o + h, l, o, r); c.arcTo(l, o, l + b, o, r); c.fill();
   c.fillStyle = '#10211a'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(t, l + 11, o + h / 2 + 1);
 }
@@ -872,7 +881,7 @@ function baue() {
   /* Ziehen im Glas: relativ, auch mit dem Daumen daneben. Tippen im Weitblick: springt hin. */
   const zone = $('sp-zone'); let finger = null, lx = 0, ly = 0;
   zone.addEventListener('pointerdown', ev => { if (finger !== null) return; finger = ev.pointerId; lx = ev.clientX; ly = ev.clientY; zone.setPointerCapture(ev.pointerId); });
-  zone.addEventListener('pointermove', ev => { if (ev.pointerId !== finger || !G || G.pause) return; const dx = ev.clientX - lx, dy = ev.clientY - ly, k = glask() / 1.15; lx = ev.clientX; ly = ev.clientY; G.x = klemm(G.x + dx / k, 0, WB); G.y = klemm(G.y + dy / k, 130, 592); G.zug[0] += dx; G.zug[1] += dy; });
+  zone.addEventListener('pointermove', ev => { if (ev.pointerId !== finger || !G || G.pause) return; const dx = ev.clientX - lx, dy = ev.clientY - ly, k = glask() / 1.15; lx = ev.clientX; ly = ev.clientY; G.x = klemm(G.x + dx / k, 0, WB); G.y = klemm(G.y + dy / k, 130, 592); });
   for (const e of ['pointerup', 'pointercancel']) zone.addEventListener(e, ev => { if (ev.pointerId === finger) finger = null; });
   const weit = $('sp-weit'), hin = ev => { if (!G || G.pause || ev.type === 'pointermove' && !ev.buttons) return; const r = weit.getBoundingClientRect(), k = weitk(); G.x = klemm((ev.clientX - r.left) / k, 0, WB); G.y = klemm(WH - F.h / k + (ev.clientY - r.top) / k, 130, 592); };
   weit.addEventListener('pointerdown', ev => { weit.setPointerCapture(ev.pointerId); hin(ev); }); weit.addEventListener('pointermove', hin);
